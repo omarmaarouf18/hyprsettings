@@ -1,4 +1,4 @@
-use super::{ask_text, button_row, group, status_row, text_button, Ctx, Dynamic};
+use super::{ask_text, button_row, group, icon_button, status_row, text_button, Ctx, Dynamic};
 use crate::{cmd, hypr, noctalia};
 use adw::prelude::*;
 use std::process::Command;
@@ -138,6 +138,123 @@ fn run_update_in_terminal() -> Result<(), String> {
     cmd::launch(term, &all)
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct Check {
+    pub status: String,
+    pub title: String,
+    pub detail: String,
+    pub fix: String,
+}
+
+/// Lines of `hypr-doctor --tsv`: status, area, title, detail, fix.
+pub fn parse_checks(text: &str) -> Vec<Check> {
+    text.lines()
+        .filter_map(|l| {
+            let f: Vec<&str> = l.split('\t').collect();
+            let status = *f.first()?;
+            if !matches!(status, "ok" | "warn" | "fail") {
+                return None;
+            }
+            Some(Check {
+                status: status.to_string(),
+                title: f.get(2).unwrap_or(&"").to_string(),
+                detail: f.get(3).unwrap_or(&"").to_string(),
+                fix: f.get(4).unwrap_or(&"").to_string(),
+            })
+        })
+        .collect()
+}
+
+fn doctor_path() -> Option<std::path::PathBuf> {
+    let local = crate::store::home().join(".local/bin/hypr-doctor");
+    if local.is_file() {
+        return Some(local);
+    }
+    let beside = std::env::current_exe().ok()?.parent()?.join("hypr-doctor");
+    beside.is_file().then_some(beside)
+}
+
+fn health_group(ctx: &Ctx) -> adw::PreferencesGroup {
+    let g = group("System health", Some("Checks Hyprland, the desktop shell, login, sound, network, drivers and services."));
+    let run = text_button("Check Now");
+    g.set_header_suffix(Some(&run));
+    let summary = status_row("Not checked yet", "Takes a few seconds");
+    g.add(&summary);
+    let rows: Rc<std::cell::RefCell<Vec<gtk::Widget>>> = Rc::default();
+    let ctx = ctx.clone();
+    let g2 = g.clone();
+    run.connect_clicked(move |b| {
+        let Some(path) = doctor_path() else {
+            summary.set_title("Health check not installed");
+            summary.set_subtitle("Run ./install.sh from the hyprsettings folder again");
+            return;
+        };
+        b.set_sensitive(false);
+        summary.set_title("Checking…");
+        summary.set_subtitle("");
+        let (b, summary, rows, g, ctx) = (b.clone(), summary.clone(), rows.clone(), g2.clone(), ctx.clone());
+        let p = path.to_string_lossy().to_string();
+        cmd::spawn(&p, &["--tsv"], move |res| {
+            b.set_sensitive(true);
+            for w in rows.borrow_mut().drain(..) {
+                g.remove(&w);
+            }
+            let checks = parse_checks(&res.unwrap_or_default());
+            let bad: Vec<&Check> = checks.iter().filter(|c| c.status != "ok").collect();
+            let fails = bad.iter().filter(|c| c.status == "fail").count();
+            summary.set_title(&if bad.is_empty() {
+                format!("Everything looks good — {} checks passed", checks.len())
+            } else {
+                format!("{} broken, {} to improve", fails, bad.len() - fails)
+            });
+            summary.set_subtitle(&format!("{} of {} checks passed", checks.len() - bad.len(), checks.len()));
+            // Broken first, then the rest.
+            let mut sorted = bad.clone();
+            sorted.sort_by_key(|c| c.status != "fail");
+            for c in sorted {
+                let row = adw::ActionRow::new();
+                row.set_use_markup(false);
+                row.set_title(&c.title);
+                let sub = match (c.detail.is_empty(), c.fix.is_empty()) {
+                    (false, false) => format!("{}\nFix: {}", c.detail, c.fix),
+                    (true, false) => format!("Fix: {}", c.fix),
+                    (false, true) => c.detail.clone(),
+                    _ => String::new(),
+                };
+                row.set_subtitle(&sub);
+                row.set_subtitle_selectable(true);
+                let icon = gtk::Image::from_icon_name(if c.status == "fail" { "dialog-error-symbolic" } else { "dialog-warning-symbolic" });
+                icon.add_css_class(if c.status == "fail" { "error" } else { "warning" });
+                row.add_prefix(&icon);
+                if c.title.contains("password prompt") && ctx.shell.available() {
+                    let fix = text_button("Turn On");
+                    fix.add_css_class("suggested-action");
+                    let (ctx, row_c) = (ctx.clone(), row.clone());
+                    fix.connect_clicked(move |btn| {
+                        ctx.shell.set(&["shell", "polkit_agent"], true);
+                        ctx.shell.flush();
+                        btn.set_sensitive(false);
+                        row_c.set_subtitle("Turned on. Password prompts now come from the desktop shell.");
+                    });
+                    row.add_suffix(&fix);
+                } else if !c.fix.is_empty() && !c.fix.contains(" → ") && !c.fix.starts_with("Open ") && !c.fix.starts_with("Install ") && !c.fix.starts_with("Run ") && !c.fix.starts_with("Delete ") && !c.fix.starts_with("Comment ") {
+                    let copy = icon_button("edit-copy-symbolic", "Copy the command");
+                    let fix = c.fix.clone();
+                    let ctx = ctx.clone();
+                    copy.connect_clicked(move |btn| {
+                        btn.clipboard().set_text(&fix);
+                        ctx.toast("Copied — paste it in a terminal");
+                    });
+                    row.add_suffix(&copy);
+                }
+                g.add(&row);
+                rows.borrow_mut().push(row.upcast());
+            }
+        });
+    });
+    g
+}
+
 fn info_row(title: &str, value: &str) -> adw::ActionRow {
     let row = status_row(title, value);
     row.add_css_class("property");
@@ -245,7 +362,7 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, i: &Info) -> Vec<adw::Prefere
     advanced.add(&info_row("Hyprland settings file", &crate::lua::settings_lua_path().to_string_lossy()));
     advanced.add(&info_row("Shell settings file", &noctalia::settings_path().to_string_lossy()));
 
-    vec![device, software, updates, advanced]
+    vec![health_group(ctx), device, software, updates, advanced]
 }
 
 pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
@@ -285,6 +402,14 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn health_checks_parse() {
+        let out = "ok\thyprland\tHyprland running\tv0.57.2\t\nwarn\tdevices\tpactl missing\t\tsudo dnf install pulseaudio-utils\ngarbage\n";
+        let c = parse_checks(out);
+        assert_eq!(c.len(), 2);
+        assert_eq!(c[1].fix, "sudo dnf install pulseaudio-utils");
+    }
 
     #[test]
     fn system_info_parses() {
