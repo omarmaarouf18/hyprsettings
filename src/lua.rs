@@ -63,8 +63,8 @@ pub fn keyboard_lua(k: &Keyboard) -> String {
 pub fn pointer_lua(p: &Pointer) -> String {
     format!(
         "hl.config({{ input = {{ sensitivity = {}, accel_profile = {}, left_handed = {}, natural_scroll = {}, \
-         scroll_factor = {}, follow_mouse = {}, touchpad = {{ natural_scroll = {}, [\"tap-to-click\"] = {}, \
-         [\"tap-and-drag\"] = {}, disable_while_typing = {}, scroll_factor = {}, clickfinger_behavior = {} }} }} }})",
+         scroll_factor = {}, follow_mouse = {}, touchpad = {{ natural_scroll = {}, tap_to_click = {}, \
+         tap_and_drag = {}, disable_while_typing = {}, scroll_factor = {}, clickfinger_behavior = {} }} }} }})",
         trim_float(p.sensitivity.clamp(-1.0, 1.0)),
         lua_str(&p.accel_profile),
         p.left_handed,
@@ -482,9 +482,10 @@ mod tests {
     }
 
     #[test]
-    fn pointer_uses_hyphenated_touchpad_keys() {
+    fn pointer_uses_lua_touchpad_names() {
         let lua = pointer_lua(&Pointer::default());
-        assert!(lua.contains("[\"tap-to-click\"] = true"));
+        // Lua config names use underscores (Hyprland maps tap-to-click to tap_to_click).
+        assert!(lua.contains("tap_to_click = true") && !lua.contains("tap-to-click"));
         assert!(lua.contains("accel_profile = \"adaptive\""));
     }
 
