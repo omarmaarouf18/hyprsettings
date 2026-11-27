@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Adds a status area to the right of the Noctalia bar: one capsule with only what's active.
+
+Edits ~/.config/noctalia/config.toml in place, keeps a backup, and restores it if the
+result isn't valid TOML.
+"""
+import os, re, shutil, sys, tomllib
+
+path = os.path.expanduser("~/.config/noctalia/config.toml")
+backup = path + ".bak-status"
+shutil.copy(path, backup)
+text = open(path).read()
+
+# 1. Right side of the bar: tray, keyboard layout, then the status capsule.
+new_end = 'end = ["tray", "keyboard_layout", "group:status"]'
+text, n = re.subn(r'(?m)^end\s*=\s*\[[^\]]*\]', new_end, text, count=1)
+if n == 0:
+    sys.exit("could not find the bar's end = [...] line; nothing changed")
+
+# 2. Widget settings: show only what is active. (table, key, value)
+widgets = {
+    "privacy": {"hide_inactive": "true"},                         # mic / camera / screen share in use
+    "lock_keys": {"show_caps_lock": "true", "show_num_lock": "false", "hide_when_off": "true"},
+    "notifications": {"hide_when_no_unread": "true"},
+    "network": {"show_label": "false"},
+    "bluetooth": {"hide_when_adapter_off": "true"},
+    "volume": {"show_label": "false", "peek": "true"},
+    "battery": {"show_label": "true", "hide_when_full": "false"},
+}
+# Clicking an icon opens just its part of the control center.
+actions = {
+    "network": "panel-toggle control-center network",
+    "bluetooth": "panel-toggle control-center bluetooth",
+    "volume": "panel-toggle control-center audio",
+    "battery": "panel-toggle control-center power",
+    "notifications": "panel-toggle control-center notifications",
+}
+
+def set_keys(text, table, keys):
+    header = f"[{table}]"
+    m = re.search(rf"(?m)^\[{re.escape(table)}\]\s*$", text)
+    if m is None:
+        body = "\n".join(f"{k} = {v}" for k, v in keys.items())
+        return text.rstrip() + f"\n\n{header}\n{body}\n"
+    # Section body runs to the next header.
+    start = m.end()
+    nxt = re.search(r"(?m)^\[", text[start:])
+    end = start + nxt.start() if nxt else len(text)
+    section = text[start:end]
+    for k, v in keys.items():
+        if re.search(rf"(?m)^{re.escape(k)}\s*=", section):
+            section = re.sub(rf"(?m)^{re.escape(k)}\s*=.*$", f"{k} = {v}", section)
+        else:
+            section = f"\n{k} = {v}" + section
+    return text[:start] + section + text[end:]
+
+for name, keys in widgets.items():
+    text = set_keys(text, f"widget.{name}", keys)
+for name, action in actions.items():
+    text = set_keys(text, f"widget.{name}.actions", {"left": f'"{action}"'})
+
+# 3. The capsule itself (appended; [[...]] tables may be added anywhere after the first).
+if 'id = "status"' not in text and "id      = \"status\"" not in text:
+    text = text.rstrip() + """
+
+[[bar.default.capsule_group]]
+id = "status"
+members = ["privacy", "lock_keys", "notifications", "network", "bluetooth", "volume", "battery", "control-center"]
+fill = "surface_container"
+padding = 6.0
+opacity = 0.6
+widget_spacing = 10
+"""
+
+try:
+    tomllib.loads(text)
+except tomllib.TOMLDecodeError as e:
+    shutil.copy(backup, path)
+    sys.exit(f"result was not valid TOML ({e}); restored the backup, nothing changed")
+
+open(path, "w").write(text)
+print("Status area added. Backup:", backup)
