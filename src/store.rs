@@ -44,11 +44,15 @@ impl MonitorCfg {
 pub struct WorkspaceCfg {
     pub per_monitor_enabled: bool,
     pub per_monitor: u32,
+    /// Screens that keep one fixed workspace (like GNOME's "workspaces on the primary
+    /// display only"): switching workspaces on the other screens never changes them.
+    #[serde(default)]
+    pub static_screens: Vec<String>,
 }
 
 impl Default for WorkspaceCfg {
     fn default() -> Self {
-        Self { per_monitor_enabled: true, per_monitor: 5 }
+        Self { per_monitor_enabled: true, per_monitor: 5, static_screens: Vec::new() }
     }
 }
 

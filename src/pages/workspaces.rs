@@ -9,7 +9,13 @@ fn summary(ctx: &Ctx) -> String {
     }
     lua::workspace_ranges(&settings)
         .iter()
-        .map(|(name, first, last)| format!("{name}: {first}–{last}"))
+        .map(|(name, first, last)| {
+            if first == last {
+                format!("{name}: {first} (fixed)")
+            } else {
+                format!("{name}: {first}–{last}")
+            }
+        })
         .collect::<Vec<_>>()
         .join("   ·   ")
 }
@@ -60,6 +66,47 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     group.add(&count);
     group.add(&layout);
     page.add(&group);
+
+    // GNOME's "workspaces on the primary display only": a screen that just shows its windows.
+    let fixed = adw::PreferencesGroup::new();
+    fixed.set_title("Fixed screens");
+    fixed.set_description(Some(
+        "A fixed screen keeps one workspace. Switching workspaces on your main screen never changes it — handy for a chat, music or reference window.",
+    ));
+    let monitors = ctx.settings.borrow().monitors.clone();
+    if monitors.len() < 2 {
+        let row = adw::ActionRow::new();
+        row.set_title("Connect a second screen to use this");
+        fixed.add(&row);
+    }
+    for m in monitors.iter().filter(|_| monitors.len() > 1) {
+        let row = adw::SwitchRow::new();
+        row.set_title(&m.name);
+        if !m.description.is_empty() {
+            row.set_subtitle(&m.description);
+        }
+        row.set_active(w.static_screens.contains(&m.name));
+        row.set_sensitive(w.per_monitor_enabled);
+        let ctx = ctx.clone();
+        let layout = layout.clone();
+        let name = m.name.clone();
+        row.connect_active_notify(move |r| {
+            {
+                let mut s = ctx.settings.borrow_mut();
+                let list = &mut s.workspaces.static_screens;
+                list.retain(|n| n != &name);
+                if r.is_active() {
+                    list.push(name.clone());
+                }
+            }
+            layout.set_subtitle(&summary(&ctx));
+            // Old rules for the renumbered workspaces must go, which needs a config reload on Save.
+            ctx.reload_on_save.set(true);
+            ctx.applied(lua::apply_workspaces(&ctx.settings.borrow()));
+        });
+        fixed.add(&row);
+    }
+    page.add(&fixed);
 
     let hint = adw::PreferencesGroup::new();
     hint.set_title("Moving between workspaces");

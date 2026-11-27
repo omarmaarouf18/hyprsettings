@@ -157,15 +157,44 @@ pub fn shortcuts_lua(s: &Shortcuts) -> Vec<String> {
 }
 
 /// Workspace ranges per monitor, left to right: first monitor gets 1..n, the next n+1..2n.
+/// The screens that keep a single fixed workspace. Ignored unless at least one screen
+/// still switches, so a laptop on its own is never stuck with one workspace.
+pub fn static_screens(settings: &Settings) -> Vec<String> {
+    let wanted: Vec<String> = settings
+        .monitors
+        .iter()
+        .filter(|m| settings.workspaces.static_screens.contains(&m.name))
+        .map(|m| m.name.clone())
+        .collect();
+    if wanted.len() >= settings.monitors.len() {
+        Vec::new()
+    } else {
+        wanted
+    }
+}
+
+/// (screen, first, last) workspace numbers, left to right. With a fixed screen, the
+/// switching screens share 1–9 (Super+1…9) and each fixed screen gets one number after them.
 pub fn workspace_ranges(settings: &Settings) -> Vec<(String, u32, u32)> {
     let mut monitors: Vec<&MonitorCfg> = settings.monitors.iter().collect();
     monitors.sort_by_key(|m| (m.x, m.y));
-    let n = settings.workspaces.per_monitor.max(1);
-    monitors
+    let fixed = static_screens(settings);
+    let dynamic: Vec<&&MonitorCfg> = monitors.iter().filter(|m| !fixed.contains(&m.name)).collect();
+    let mut n = settings.workspaces.per_monitor.max(1);
+    if !fixed.is_empty() && !dynamic.is_empty() {
+        let room = 10u32.saturating_sub(fixed.len() as u32) / dynamic.len() as u32;
+        n = n.max(room.max(1));
+    }
+    let mut out: Vec<(String, u32, u32)> = dynamic
         .iter()
         .enumerate()
         .map(|(i, m)| (m.name.clone(), i as u32 * n + 1, (i as u32 + 1) * n))
-        .collect()
+        .collect();
+    let first_fixed = dynamic.len() as u32 * n + 1;
+    for (ws, m) in (first_fixed..).zip(monitors.iter().filter(|m| fixed.contains(&m.name))) {
+        out.push((m.name.clone(), ws, ws));
+    }
+    out
 }
 
 pub fn workspaces_lua(settings: &Settings) -> Vec<String> {
@@ -173,10 +202,13 @@ pub fn workspaces_lua(settings: &Settings) -> Vec<String> {
         return Vec::new();
     }
     let mut out = Vec::new();
+    let fixed = static_screens(settings);
     for (name, first, last) in workspace_ranges(settings) {
+        // A fixed screen's workspace always exists, so the screen is never left empty.
+        let persistent = if fixed.contains(&name) { ", persistent = true" } else { "" };
         for ws in first..=last {
             out.push(format!(
-                "hl.workspace_rule({{ workspace = \"{ws}\", monitor = {}, default = {} }})",
+                "hl.workspace_rule({{ workspace = \"{ws}\", monitor = {}, default = {}{persistent} }})",
                 lua_str(&name),
                 ws == first
             ));
@@ -321,6 +353,16 @@ mod tests {
         let r = workspace_ranges(&s);
         assert_eq!(r[0], ("HDMI-A-1".into(), 1, 5));
         assert_eq!(r[1], ("eDP-1".into(), 6, 10));
+
+        // GNOME-style: the laptop screen keeps one workspace, the main screen gets 1–9.
+        s.workspaces.static_screens = vec!["eDP-1".into()];
+        let r = workspace_ranges(&s);
+        assert_eq!(r, vec![("HDMI-A-1".into(), 1, 9), ("eDP-1".into(), 10, 10)]);
+        assert!(workspaces_lua(&s).iter().any(|l| l.contains("\"10\"") && l.contains("persistent = true")));
+
+        // Alone, the laptop switches normally again.
+        s.monitors.retain(|m| m.name == "eDP-1");
+        assert_eq!(workspace_ranges(&s), vec![("eDP-1".into(), 1, 5)]);
     }
 
     #[test]
