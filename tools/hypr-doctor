@@ -74,7 +74,8 @@ if grep -Eq '^\s*hl\.exec_cmd\("(waybar|mako|swaync|dunst|swaybg|hyprpaper)' "$H
     "Comment out waybar/mako/swaybg lines in hyprland.lua"
 fi
 if pkg hyprland; then
-  if have dnf && dnf versionlock list 2>/dev/null | grep -q '^hyprland\|hyprland-0'; then
+  # dnf5 prints "Package name: hyprland"; dnf4 prints "hyprland-0:0.57.2-1.fc45.*".
+  if have dnf && dnf -q versionlock list 2>/dev/null | grep -Eq '(^|[[:space:]:])hyprland([[:space:]-]|$)'; then
     report ok updates "Hyprland locked against surprise updates"
   else
     report warn updates "Hyprland not version-locked" "an update could break the Lua config" \
