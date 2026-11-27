@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Adds a status area to the right of the Noctalia bar: one capsule with only what's active.
+"""Status area on the right of the Noctalia bar (one capsule, only what's active), and one
+owl menu for the whole bar: every icon opens it on its own tab, always in the same place.
 
 Edits ~/.config/noctalia/config.toml in place, keeps a backup, and restores it if the
 result isn't valid TOML.
@@ -8,7 +9,10 @@ import os, re, shutil, sys, tomllib
 
 path = os.path.expanduser("~/.config/noctalia/config.toml")
 backup = path + ".bak-status"
-shutil.copy(path, backup)
+# Keep the very first backup, so running this again never overwrites your original.
+if not os.path.exists(backup):
+    shutil.copy(path, backup)
+original = open(path).read()
 text = open(path).read()
 
 # 1. Right side of the bar: tray, keyboard layout, then the status capsule.
@@ -27,13 +31,17 @@ widgets = {
     "volume": {"show_label": "false", "peek": "true"},
     "battery": {"show_label": "true", "hide_when_full": "false"},
 }
-# Clicking an icon opens just its part of the control center.
+# Every part of the bar opens the same owl menu, already on its own tab, and always in
+# the same place (top right). One menu, no look-alike smaller menus.
 actions = {
+    "control-center": "panel-toggle control-center home",
+    "clock": "panel-toggle control-center calendar",
+    "media": "panel-toggle control-center media",
+    "notifications": "panel-toggle control-center notifications",
     "network": "panel-toggle control-center network",
     "bluetooth": "panel-toggle control-center bluetooth",
     "volume": "panel-toggle control-center audio",
     "battery": "panel-toggle control-center power",
-    "notifications": "panel-toggle control-center notifications",
 }
 
 def set_keys(text, table, keys):
@@ -59,6 +67,9 @@ for name, keys in widgets.items():
 for name, action in actions.items():
     text = set_keys(text, f"widget.{name}.actions", {"left": f'"{action}"'})
 
+# A pinned position also turns off "open near the clicked icon" for the owl menu.
+text = set_keys(text, "shell.panel", {"control_center_position": '"top_right"'})
+
 # 3. The capsule itself (appended; [[...]] tables may be added anywhere after the first).
 if 'id = "status"' not in text and "id      = \"status\"" not in text:
     text = text.rstrip() + """
@@ -75,8 +86,7 @@ widget_spacing = 10
 try:
     tomllib.loads(text)
 except tomllib.TOMLDecodeError as e:
-    shutil.copy(backup, path)
-    sys.exit(f"result was not valid TOML ({e}); restored the backup, nothing changed")
+    sys.exit(f"result was not valid TOML ({e}); nothing changed")
 
 open(path, "w").write(text)
-print("Status area added. Backup:", backup)
+print("Done. Your original config is saved as", backup)
