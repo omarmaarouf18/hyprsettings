@@ -118,6 +118,13 @@ impl Live {
         self.with(path, |i| i.as_str().map(str::to_string)).unwrap_or_else(|| default.to_string())
     }
 
+    pub fn strings(&self, path: &[&str]) -> Vec<String> {
+        self.with(path, |i| {
+            i.as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+        })
+        .unwrap_or_default()
+    }
+
     /// Keys of a table, in file order (e.g. bar names, idle behaviors).
     pub fn keys(&self, path: &[&str]) -> Vec<String> {
         self.with(path, |i| i.as_table_like().map(|t| t.iter().map(|(k, _)| k.to_string()).collect()))
