@@ -78,6 +78,9 @@ for name, keys in widgets.items():
 for name, action in actions.items():
     text = set_keys(text, f"widget.{name}.actions", {"left": f'"{action}"'})
 
+# Right-clicking empty bar space no longer opens the whole menu.
+text = set_keys(text, "bar.default.dead_zone.actions", {"right": '"none"'})
+
 # A single page (calendar, media, notifications) opens without the side list of tabs.
 text = set_keys(text, "control_center", {"sidebar_section": '"none"'})
 
