@@ -24,7 +24,7 @@ if n == 0:
 widgets = {
     "privacy": {"hide_inactive": "true"},                         # mic / camera / screen share in use
     "lock_keys": {"show_caps_lock": "true", "show_num_lock": "false", "hide_when_off": "true"},
-    "notifications": {"hide_when_no_unread": "true"},
+    "notifications": {"hide_when_no_unread": "false"},  # bell always there, a dot when unread
     "network": {"show_label": "false"},
     "bluetooth": {"hide_when_adapter_off": "true"},
     "volume": {"show_label": "false", "peek": "true"},
@@ -34,8 +34,8 @@ widgets = {
 # opens another (calendar and media), the left part (workspaces) opens none. Each icon
 # opens its part's menu on its own tab, next to where you clicked. The first word picks
 # the tab; the list is the tabs that menu shows.
-RIGHT = "home,audio,network,bluetooth,monitor,power,system,notifications"
-MIDDLE = "calendar,media"
+RIGHT = "home,audio,network,bluetooth,monitor,power,system"
+MIDDLE = "calendar,media,notifications"
 
 def menu(tab, tabs):
     rest = [t for t in tabs.split(",") if t != tab]
@@ -44,7 +44,6 @@ def menu(tab, tabs):
 actions = {
     # right
     "control-center": menu("home", RIGHT),
-    "notifications": menu("notifications", RIGHT),
     "network": menu("network", RIGHT),
     "bluetooth": menu("bluetooth", RIGHT),
     "volume": menu("audio", RIGHT),
@@ -52,6 +51,7 @@ actions = {
     # middle
     "clock": menu("calendar", MIDDLE),
     "media": menu("media", MIDDLE),
+    "notifications": menu("notifications", MIDDLE),
 }
 
 def set_keys(text, table, keys):
@@ -87,12 +87,35 @@ if 'id = "status"' not in text and "id      = \"status\"" not in text:
 
 [[bar.default.capsule_group]]
 id = "status"
-members = ["privacy", "lock_keys", "notifications", "network", "bluetooth", "volume", "battery", "control-center"]
+members = ["privacy", "lock_keys", "network", "bluetooth", "volume", "battery", "control-center"]
 fill = "surface_container"
 padding = 6.0
 opacity = 0.6
 widget_spacing = 10
 """
+
+# The bell sits in the middle with the clock and media. Earlier runs put it on the right.
+def drop_from_group(text, group_id, widget):
+    def fix(m):
+        block = m.group(0)
+        return re.sub(rf'(?m)^(members\s*=\s*\[[^\]]*?)\s*"{widget}"\s*,?', r"\1", block).replace(", ]", "]")
+    return re.sub(rf'(?ms)^\[\[bar\.default\.capsule_group\]\][^\[]*?id\s*=\s*"{group_id}".*?(?=^\[|\Z)', fix, text)
+
+def add_to_group(text, group_id, widget):
+    def fix(m):
+        block = m.group(0)
+        if f'"{widget}"' in block:
+            return block
+        return re.sub(r'(?m)^(members\s*=\s*\[[^\]]*?)\s*\]', rf'\1, "{widget}"]', block, count=1)
+    return re.sub(rf'(?ms)^\[\[bar\.default\.capsule_group\]\][^\[]*?id\s*=\s*"{group_id}".*?(?=^\[|\Z)', fix, text)
+
+text = drop_from_group(text, "status", "notifications")
+center = re.search(r'(?m)^center\s*=\s*\[([^\]]*)\]', text)
+media_group = re.search(r'"group:(\w+)"', center.group(1)) if center else None
+if media_group:
+    text = add_to_group(text, media_group.group(1), "notifications")
+elif center and '"notifications"' not in center.group(1):
+    text = text.replace(center.group(0), center.group(0)[:-1].rstrip() + ', "notifications"]', 1)
 
 try:
     tomllib.loads(text)
