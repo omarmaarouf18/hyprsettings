@@ -44,15 +44,36 @@ impl MonitorCfg {
 pub struct WorkspaceCfg {
     pub per_monitor_enabled: bool,
     pub per_monitor: u32,
-    /// Screens that keep one fixed workspace (like GNOME's "workspaces on the primary
-    /// display only"): switching workspaces on the other screens never changes them.
-    #[serde(default)]
+    /// Earlier per-screen choice; read once and turned into `primary_only`.
+    #[serde(default, skip_serializing)]
     pub static_screens: Vec<String>,
+    /// GNOME's "workspaces on the main screen only": every other screen keeps one fixed
+    /// workspace that never switches.
+    #[serde(default)]
+    pub primary_only: bool,
+    /// The main screen's connector name. If it isn't connected, the leftmost screen is main.
+    #[serde(default)]
+    pub primary: String,
+    /// GNOME-style dynamic workspaces: you can step onto one empty workspace after the
+    /// last used one, never further (no endless empty workspaces).
+    #[serde(default = "yes_ws")]
+    pub dynamic: bool,
+}
+
+fn yes_ws() -> bool {
+    true
 }
 
 impl Default for WorkspaceCfg {
     fn default() -> Self {
-        Self { per_monitor_enabled: true, per_monitor: 5, static_screens: Vec::new() }
+        Self {
+            per_monitor_enabled: true,
+            per_monitor: 5,
+            static_screens: Vec::new(),
+            primary_only: false,
+            primary: String::new(),
+            dynamic: true,
+        }
     }
 }
 
@@ -326,6 +347,14 @@ pub fn load() -> Settings {
         }
     }
     settings.monitors = monitors;
+    // Older settings marked fixed screens one by one; the main screen is the one left switching.
+    if !settings.workspaces.static_screens.is_empty() {
+        let fixed = std::mem::take(&mut settings.workspaces.static_screens);
+        if let Some(main) = settings.monitors.iter().find(|m| !fixed.contains(&m.name)) {
+            settings.workspaces.primary_only = true;
+            settings.workspaces.primary = main.name.clone();
+        }
+    }
     if !settings.pointer_detected {
         settings.pointer = detect_pointer();
         settings.pointer_detected = true;
