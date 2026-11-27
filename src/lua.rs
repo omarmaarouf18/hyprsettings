@@ -34,7 +34,8 @@ pub fn monitor_lua(m: &MonitorCfg) -> String {
 pub fn appearance_lua(a: &Appearance) -> String {
     format!(
         "hl.config({{ general = {{ gaps_in = {}, gaps_out = {}, border_size = {} }}, decoration = {{ rounding = {}, \
-         active_opacity = {}, inactive_opacity = {}, blur = {{ enabled = {}, size = {}, passes = {} }} }} }})",
+         active_opacity = {}, inactive_opacity = {}, blur = {{ enabled = {}, size = {}, passes = {}, brightness = {}, \
+         contrast = {}, vibrancy = {}, noise = {} }} }} }})",
         a.gaps_in,
         a.gaps_out,
         a.border_size,
@@ -43,7 +44,11 @@ pub fn appearance_lua(a: &Appearance) -> String {
         trim_float(a.inactive_opacity),
         a.blur,
         a.blur_size,
-        a.blur_passes
+        a.blur_passes,
+        trim_float(a.blur_brightness),
+        trim_float(a.blur_contrast),
+        trim_float(a.blur_vibrancy),
+        trim_float(a.blur_noise)
     )
 }
 

@@ -30,6 +30,7 @@ const PALETTES: &[(&str, &str)] = &[
     ("Ayu", "Ayu"),
     ("Eldritch", "Eldritch"),
 ];
+const PANELS: &[(&str, &str)] = &[("glass", "Glass — see-through with blur"), ("soft", "Soft — slightly see-through"), ("solid", "Solid")];
 const IMAGE_EXT: &[&str] = &["jpg", "jpeg", "png", "webp"];
 const MAX_THUMBS: usize = 60;
 
@@ -57,6 +58,48 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     style.add(&scheme);
     style.add(&palette);
     style.add(&shell_switch(ctx, "Pure black in dark mode", "Saves power on OLED screens", &["theme", "pure_black_dark"], false));
+
+    // ── Glass ──
+    let glass = group("Glass", Some("How see-through the bar, dock, menus and pop-ups are. Blur keeps text readable."));
+    let panels = shell_combo(ctx, "Menus and panels", "Control center, launcher, calendar", &["shell", "panel", "transparency_mode"], PANELS, "solid");
+    glass.add(&panels);
+    let bar_name = ctx.shell.bar_name();
+    let bar_op = super::shell_percent(ctx, "Bar", "", &["bar", bar_name.as_str(), "background_opacity"], 0.75);
+    let dock_op = super::shell_percent(ctx, "Dock", "", &["dock", "background_opacity"], 0.8);
+    let notif_op = super::shell_percent(ctx, "Notifications", "", &["notification", "background_opacity"], 0.95);
+    glass.add(&bar_op);
+    glass.add(&dock_op);
+    glass.add(&notif_op);
+    let preset = text_button("Apply Clear Glass");
+    preset.set_tooltip_text(Some("Light, see-through surfaces with blur and soft colors"));
+    glass.set_header_suffix(Some(&preset));
+    {
+        let ctx = ctx.clone();
+        let (panels, bar_op, dock_op, notif_op, scheme) = (panels.clone(), bar_op.clone(), dock_op.clone(), notif_op.clone(), scheme.clone());
+        preset.connect_clicked(move |_| {
+            // Setting the rows writes the values through their own handlers.
+            panels.set_selected(0);
+            bar_op.set_value(55.0);
+            dock_op.set_value(50.0);
+            notif_op.set_value(70.0);
+            if let Some(i) = SCHEMES.iter().position(|(v, _)| *v == "soft") {
+                scheme.set_selected(i as u32);
+            }
+            let bar = ctx.shell.bar_name();
+            ctx.shell.set(&["bar", bar.as_str(), "compositor_blur"], true);
+            ctx.shell.set(&["dock", "compositor_blur"], true);
+            // Hyprland: stop darkening what's behind the blur.
+            {
+                let mut s = ctx.settings.borrow_mut();
+                s.appearance.blur = true;
+                s.appearance.blur_brightness = 1.0;
+                s.appearance.blur_contrast = 1.0;
+                s.appearance.blur_vibrancy = 0.12;
+            }
+            ctx.applied(crate::lua::apply_appearance(&ctx.settings.borrow()));
+            ctx.toast("Clear glass applied. Press Save to keep the window blur settings.");
+        });
+    }
 
     // ── Wallpaper ──
     let wallpaper = group("Wallpaper", None);
@@ -214,7 +257,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     }
     night.add(&warmth);
 
-    page_with(&[&style, &wallpaper, &wallpaper_more, &ui, &night])
+    page_with(&[&style, &glass, &wallpaper, &wallpaper_more, &ui, &night])
 }
 
 fn nearest(v: i64, options: &[i64]) -> i64 {

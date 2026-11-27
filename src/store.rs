@@ -63,6 +63,29 @@ pub struct Appearance {
     pub blur: bool,
     pub blur_size: i64,
     pub blur_passes: i64,
+    /// Hyprland darkens what's behind blur by default (brightness 0.82, contrast 0.89);
+    /// 1.0 keeps the wallpaper's own light and color, which reads as clear glass.
+    #[serde(default = "one")]
+    pub blur_brightness: f64,
+    #[serde(default = "one")]
+    pub blur_contrast: f64,
+    /// Color boost for blurred areas (0 = none).
+    #[serde(default = "glass_vibrancy")]
+    pub blur_vibrancy: f64,
+    #[serde(default = "glass_noise")]
+    pub blur_noise: f64,
+}
+
+fn one() -> f64 {
+    1.0
+}
+
+fn glass_vibrancy() -> f64 {
+    0.12
+}
+
+fn glass_noise() -> f64 {
+    0.01
 }
 
 impl Default for Appearance {
@@ -77,6 +100,10 @@ impl Default for Appearance {
             blur: true,
             blur_size: 8,
             blur_passes: 3,
+            blur_brightness: one(),
+            blur_contrast: one(),
+            blur_vibrancy: glass_vibrancy(),
+            blur_noise: glass_noise(),
         }
     }
 }
@@ -228,6 +255,7 @@ fn detect() -> Settings {
         blur: hypr::get_int("decoration:blur:enabled").map(|v| v != 0).unwrap_or(d.blur),
         blur_size: hypr::get_int("decoration:blur:size").unwrap_or(d.blur_size),
         blur_passes: hypr::get_int("decoration:blur:passes").unwrap_or(d.blur_passes),
+        ..d
     };
     let keyboard = Keyboard {
         layouts: hypr::get_str("input:kb_layout").filter(|s| !s.is_empty()).unwrap_or_else(|| "us".into()),

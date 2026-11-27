@@ -255,6 +255,31 @@ fn health_group(ctx: &Ctx) -> adw::PreferencesGroup {
     g
 }
 
+/// Things the desktop shell does in the background that not everyone needs.
+fn services_group(ctx: &Ctx) -> adw::PreferencesGroup {
+    let g = group("Background services", Some("Turn off what you don't use: less network traffic, memory and battery."));
+    if !ctx.shell.available() {
+        return g;
+    }
+    g.add(&super::shell_switch(ctx, "Weather", "Checks the weather every 30 minutes", &["weather", "enabled"], true));
+    g.add(&super::shell_switch(ctx, "Find my location from my IP", "Used for weather, night light and automatic dark mode", &["location", "auto_locate"], false));
+    let updates = super::combo(
+        "Plugin updates",
+        "Only runs when a plugin is enabled",
+        &[("all", "All plugins"), ("official", "Official plugins only"), ("none", "Never")],
+        &ctx.shell.string(&["plugins", "auto_update"], "all"),
+    );
+    {
+        let shell = ctx.shell.clone();
+        super::on_selected(&updates, move |i| shell.set(&["plugins", "auto_update"], ["all", "official", "none"][i]));
+    }
+    g.add(&updates);
+    g.add(&super::shell_switch(ctx, "Screen time tracking", "Records how long you use each app", &["shell", "screen_time_enabled"], false));
+    g.add(&super::shell_switch(ctx, "Desktop widgets", "Clock and other widgets on the wallpaper", &["desktop_widgets", "enabled"], false));
+    g.add(&super::shell_switch(ctx, "Welcome wizard", "The first-run setup screen", &["shell", "setup_wizard_enabled"], true));
+    g
+}
+
 fn info_row(title: &str, value: &str) -> adw::ActionRow {
     let row = status_row(title, value);
     row.add_css_class("property");
@@ -374,7 +399,7 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, i: &Info) -> Vec<adw::Prefere
     advanced.add(&info_row("Hyprland settings file", &crate::lua::settings_lua_path().to_string_lossy()));
     advanced.add(&info_row("Shell settings file", &noctalia::settings_path().to_string_lossy()));
 
-    vec![health_group(ctx), device, software, updates, advanced]
+    vec![health_group(ctx), device, software, updates, services_group(ctx), advanced]
 }
 
 pub fn build(ctx: &Ctx) -> adw::PreferencesPage {

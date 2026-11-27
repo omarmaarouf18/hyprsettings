@@ -49,15 +49,23 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     let passes = spin_row("Quality", "More passes look smoother and cost more GPU", 1.0, 6.0, 1.0, 0, a.blur_passes as f64);
     bind(&size, |a, v| a.blur_size = v as i64);
     bind(&passes, |a, v| a.blur_passes = v as i64);
-    size.set_sensitive(a.blur);
-    passes.set_sensitive(a.blur);
+    let bright = spin_row("Brightness behind glass", "1.0 keeps the wallpaper's own light; lower darkens it", 0.5, 1.3, 0.05, 2, a.blur_brightness);
+    let contrast = spin_row("Contrast behind glass", "", 0.5, 1.3, 0.05, 2, a.blur_contrast);
+    let vibrancy = spin_row("Color boost", "0 keeps colors as they are", 0.0, 1.0, 0.05, 2, a.blur_vibrancy);
+    bind(&bright, |a, v| a.blur_brightness = v);
+    bind(&contrast, |a, v| a.blur_contrast = v);
+    bind(&vibrancy, |a, v| a.blur_vibrancy = v);
+    let tuning = [size.clone(), passes.clone(), bright.clone(), contrast.clone(), vibrancy.clone()];
+    for r in &tuning {
+        r.set_sensitive(a.blur);
+    }
     {
         let ctx = ctx.clone();
-        let (size, passes) = (size.clone(), passes.clone());
         blur_on.connect_active_notify(move |row| {
             let on = row.is_active();
-            size.set_sensitive(on);
-            passes.set_sensitive(on);
+            for r in &tuning {
+                r.set_sensitive(on);
+            }
             ctx.settings.borrow_mut().appearance.blur = on;
             ctx.applied(lua::apply_appearance(&ctx.settings.borrow()));
         });
@@ -65,6 +73,9 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     blur.add(&blur_on);
     blur.add(&size);
     blur.add(&passes);
+    blur.add(&bright);
+    blur.add(&contrast);
+    blur.add(&vibrancy);
 
     page.add(&windows);
     page.add(&opacity);
