@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Status area on the right of the Noctalia bar (one capsule, only what's active), and one
-owl menu for the whole bar: every icon opens it on its own tab, always in the same place.
+menu per part of the bar: right part = owl menu, middle = calendar/media, left = none.
 
 Edits ~/.config/noctalia/config.toml in place, keeps a backup, and restores it if the
 result isn't valid TOML.
@@ -12,7 +12,6 @@ backup = path + ".bak-status"
 # Keep the very first backup, so running this again never overwrites your original.
 if not os.path.exists(backup):
     shutil.copy(path, backup)
-original = open(path).read()
 text = open(path).read()
 
 # 1. Right side of the bar: tray, keyboard layout, then the status capsule.
@@ -31,44 +30,56 @@ widgets = {
     "volume": {"show_label": "false", "peek": "true"},
     "battery": {"show_label": "true", "hide_when_full": "false"},
 }
-# Every part of the bar opens the same owl menu, already on its own tab, and always in
-# the same place (top right). One menu, no look-alike smaller menus.
+# The bar has three parts. The right part opens one menu (the owl's), the middle part
+# opens another (calendar and media), the left part (workspaces) opens none. Each icon
+# opens its part's menu on its own tab, next to where you clicked. The first word picks
+# the tab; the list is the tabs that menu shows.
+RIGHT = "home,audio,network,bluetooth,monitor,power,system,notifications"
+MIDDLE = "calendar,media"
+
+def menu(tab, tabs):
+    rest = [t for t in tabs.split(",") if t != tab]
+    return "panel-toggle control-center " + ",".join([tab] + rest)
+
 actions = {
-    "control-center": "panel-toggle control-center home",
-    "clock": "panel-toggle control-center calendar",
-    "media": "panel-toggle control-center media",
-    "notifications": "panel-toggle control-center notifications",
-    "network": "panel-toggle control-center network",
-    "bluetooth": "panel-toggle control-center bluetooth",
-    "volume": "panel-toggle control-center audio",
-    "battery": "panel-toggle control-center power",
+    # right
+    "control-center": menu("home", RIGHT),
+    "notifications": menu("notifications", RIGHT),
+    "network": menu("network", RIGHT),
+    "bluetooth": menu("bluetooth", RIGHT),
+    "volume": menu("audio", RIGHT),
+    "battery": menu("power", RIGHT),
+    # middle
+    "clock": menu("calendar", MIDDLE),
+    "media": menu("media", MIDDLE),
 }
 
 def set_keys(text, table, keys):
-    header = f"[{table}]"
+    """Sets keys in [table], adding the table at the end if it doesn't exist."""
     m = re.search(rf"(?m)^\[{re.escape(table)}\]\s*$", text)
     if m is None:
         body = "\n".join(f"{k} = {v}" for k, v in keys.items())
-        return text.rstrip() + f"\n\n{header}\n{body}\n"
-    # Section body runs to the next header.
+        return text.rstrip() + f"\n\n[{table}]\n{body}\n"
     start = m.end()
     nxt = re.search(r"(?m)^\[", text[start:])
     end = start + nxt.start() if nxt else len(text)
     section = text[start:end]
     for k, v in keys.items():
+        line = f"{k} = {v}"
         if re.search(rf"(?m)^{re.escape(k)}\s*=", section):
-            section = re.sub(rf"(?m)^{re.escape(k)}\s*=.*$", f"{k} = {v}", section)
+            section = re.sub(rf"(?m)^{re.escape(k)}\s*=.*$", lambda _: line, section)
         else:
-            section = f"\n{k} = {v}" + section
+            section = "\n" + line + section
     return text[:start] + section + text[end:]
 
 for name, keys in widgets.items():
     text = set_keys(text, f"widget.{name}", keys)
+
 for name, action in actions.items():
     text = set_keys(text, f"widget.{name}.actions", {"left": f'"{action}"'})
 
-# A pinned position also turns off "open near the clicked icon" for the owl menu.
-text = set_keys(text, "shell.panel", {"control_center_position": '"top_right"'})
+# Open each menu next to the part that was clicked (not pinned to one corner).
+text = set_keys(text, "shell.panel", {"control_center_position": '"auto"', "open_near_click_control_center": "true"})
 
 # 3. The capsule itself (appended; [[...]] tables may be added anywhere after the first).
 if 'id = "status"' not in text and "id      = \"status\"" not in text:
