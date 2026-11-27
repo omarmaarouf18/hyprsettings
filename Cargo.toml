@@ -1,0 +1,16 @@
+[package]
+name = "hyprsettings"
+version = "0.1.0"
+edition = "2021"
+description = "GNOME-style settings app for Hyprland (Lua config, 0.55+)"
+license = "MIT"
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.9", features = ["v4_12"] }
+adw = { package = "libadwaita", version = "0.7", features = ["v1_5"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+lto = true
+strip = true

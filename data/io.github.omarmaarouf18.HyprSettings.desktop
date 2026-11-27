@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Hyprland Settings
+GenericName=Settings
+Comment=Displays, workspaces, appearance and keyboard for Hyprland
+Exec=hyprsettings
+Icon=preferences-system
+Terminal=false
+Categories=Settings;GTK;
+Keywords=hyprland;display;monitor;workspace;keyboard;gaps;blur;
+StartupNotify=true
