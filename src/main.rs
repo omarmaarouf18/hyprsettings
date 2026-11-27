@@ -1,3 +1,4 @@
+mod cmd;
 mod hypr;
 mod lua;
 mod pages;
@@ -18,10 +19,13 @@ struct PageDef {
 }
 
 const PAGES: &[PageDef] = &[
+    PageDef { id: "network", title: "Network", icon: "network-wireless-symbolic", build: pages::network::build },
+    PageDef { id: "bluetooth", title: "Bluetooth", icon: "bluetooth-symbolic", build: pages::bluetooth::build },
     PageDef { id: "displays", title: "Displays", icon: "video-display-symbolic", build: pages::displays::build },
     PageDef { id: "workspaces", title: "Workspaces", icon: "view-grid-symbolic", build: pages::workspaces::build },
     PageDef { id: "appearance", title: "Appearance", icon: "applications-graphics-symbolic", build: pages::appearance::build },
     PageDef { id: "keyboard", title: "Keyboard", icon: "input-keyboard-symbolic", build: pages::keyboard::build },
+    PageDef { id: "printers", title: "Printers", icon: "printer-symbolic", build: pages::printers::build },
     PageDef { id: "shell", title: "Desktop Shell", icon: "preferences-desktop-symbolic", build: pages::shell::build },
 ];
 

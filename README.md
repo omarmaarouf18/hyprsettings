@@ -10,13 +10,17 @@ HyprSettings speaks Lua.
 
 | Page | Controls |
 |---|---|
+| Network | Wi-Fi on/off, nearby networks with signal, connect (with password), forget; Ethernet; VPN on/off; link to advanced settings |
+| Bluetooth | Power, paired devices with battery, connect/disconnect/remove, search and pair new devices |
 | Displays | Drag screens into place (they snap edge to edge), resolution, refresh rate, scale, rotation |
 | Workspaces | Give each screen its own workspace numbers, left to right |
 | Appearance | Gaps, corner rounding, border width, window transparency, blur |
 | Keyboard | Layouts (`us,ara`, …) and the switch shortcut |
+| Printers | Status and queue, default printer, test page, cancel jobs, remove, add (via system-config-printer) |
 | Desktop Shell | Opens Noctalia's settings, reloads Hyprland |
 
-Every change is applied live with `hyprctl eval`. **Save** keeps it.
+Hyprland changes apply live with `hyprctl eval`; **Save** keeps them. Network, Bluetooth and
+printer actions take effect immediately through `nmcli`, `bluetoothctl` and CUPS.
 
 ## How it stores settings
 
@@ -30,6 +34,8 @@ Every change is applied live with `hyprctl eval`. **Save** keeps it.
 
 ```sh
 sudo dnf install rust cargo gtk4-devel libadwaita-devel
+# optional, for "Add printer…"
+sudo dnf install system-config-printer
 ./install.sh
 ```
 
