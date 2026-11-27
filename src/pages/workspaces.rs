@@ -95,7 +95,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
 
     let dynamic = adw::SwitchRow::new();
     dynamic.set_title("Add workspaces as you need them");
-    dynamic.set_subtitle("Workspace 2 appears once 1 has windows, 3 once 2 has windows, and so on — no endless empty ones");
+    dynamic.set_subtitle("1 and 2 are always there; 3 appears once 2 has windows, 4 once 3 has windows, and so on");
     dynamic.set_active(w.dynamic);
     dynamic.set_sensitive(w.per_monitor_enabled);
 

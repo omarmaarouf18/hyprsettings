@@ -236,6 +236,8 @@ pub fn dynamic_lua(settings: &Settings) -> Vec<String> {
     let mut out = vec![
         format!("HS_PRIMARY = {}", lua_str(&primary)),
         format!("HS_MAX = {max}"),
+        // Workspaces you can always reach, even empty (GNOME-like, with two to start).
+        "HS_ALWAYS = 2".to_string(),
         r#"local function hs_fixed(mon)
   if HS_PRIMARY == "" or mon == nil then return false end
   local mons = hl.get_monitors() or {}
@@ -254,8 +256,12 @@ local function hs_last_used()
   end
   return last
 end
+-- Highest workspace reachable now: 1 and 2 always, after that one past the last used.
+local function hs_cap()
+  return math.min(math.max(HS_ALWAYS, hs_last_used() + 1), HS_MAX)
+end
 function hs_workspace_go(n, take_window)
-  n = math.max(1, math.min(n, hs_last_used() + 1, HS_MAX))
+  n = math.max(1, math.min(n, hs_cap()))
   if take_window then
     hl.dispatch(hl.dsp.window.move({ workspace = n }))
   else
@@ -265,9 +271,10 @@ end
 function hs_workspace_step(dir, take_window)
   local ws = hl.get_active_workspace()
   if ws == nil or ws.id == nil or hs_fixed(ws.monitor) then return end
-  if dir > 0 and ws.windows == 0 then return end
-  if dir > 0 and take_window and ws.windows <= 1 and ws.id >= hs_last_used() then return end
-  if ws.id + dir < 1 then return end
+  local target = ws.id + dir
+  if target < 1 or target > hs_cap() then return end
+  -- Carrying the only window past the last used workspace would just shift it along.
+  if take_window and ws.windows <= 1 and ws.id >= hs_last_used() and target > HS_ALWAYS then return end
   hs_workspace_go(ws.id + dir, take_window)
 end"#
             .to_string(),
