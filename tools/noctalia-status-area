@@ -30,12 +30,11 @@ widgets = {
     "volume": {"show_label": "false", "peek": "true"},
     "battery": {"show_label": "true", "hide_when_full": "false"},
 }
-# The bar has three parts. The right part opens one menu (the owl's), the middle part
-# opens another (calendar and media), the left part (workspaces) opens none. Each icon
-# opens its part's menu on its own tab, next to where you clicked. The first word picks
-# the tab; the list is the tabs that menu shows.
+# The bar has three parts. The right part opens the owl menu, the middle items each open
+# only their own page (calendar, media, notifications), the left part (workspaces) opens
+# none. Right-side icons open the owl menu on their own tab, next to where you clicked. The
+# first word picks the tab; the list is the tabs that menu shows.
 RIGHT = "home,audio,network,bluetooth,monitor,power,system"
-MIDDLE = "calendar,media,notifications"
 
 def menu(tab, tabs):
     rest = [t for t in tabs.split(",") if t != tab]
@@ -49,9 +48,10 @@ actions = {
     "volume": menu("audio", RIGHT),
     "battery": menu("power", RIGHT),
     # middle
-    "clock": menu("calendar", MIDDLE),
-    "media": menu("media", MIDDLE),
-    "notifications": menu("notifications", MIDDLE),
+    # middle: each opens only its own page, small and without the side list
+    "clock": "panel-toggle control-center calendar",
+    "media": "panel-toggle control-center media",
+    "notifications": "panel-toggle control-center notifications",
 }
 
 def set_keys(text, table, keys):
@@ -77,6 +77,9 @@ for name, keys in widgets.items():
 
 for name, action in actions.items():
     text = set_keys(text, f"widget.{name}.actions", {"left": f'"{action}"'})
+
+# A single page (calendar, media, notifications) opens without the side list of tabs.
+text = set_keys(text, "control_center", {"sidebar_section": '"none"'})
 
 # Open each menu next to the part that was clicked (not pinned to one corner).
 text = set_keys(text, "shell.panel", {"control_center_position": '"auto"', "open_near_click_control_center": "true"})
