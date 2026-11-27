@@ -93,6 +93,78 @@ impl Default for Keyboard {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Pointer {
+    /// -1.0 (slow) .. 1.0 (fast); applies to every pointing device.
+    pub sensitivity: f64,
+    /// "adaptive" (acceleration) or "flat".
+    pub accel_profile: String,
+    pub left_handed: bool,
+    pub mouse_natural_scroll: bool,
+    pub mouse_scroll_factor: f64,
+    pub touchpad_natural_scroll: bool,
+    pub tap_to_click: bool,
+    pub tap_and_drag: bool,
+    pub disable_while_typing: bool,
+    pub touchpad_scroll_factor: f64,
+    /// Two-finger click = right click instead of clicking in the bottom-right corner.
+    pub clickfinger: bool,
+    /// 1 = keyboard focus follows the mouse, 0 = click to focus.
+    pub follow_mouse: i64,
+}
+
+impl Default for Pointer {
+    fn default() -> Self {
+        Self {
+            sensitivity: 0.0,
+            accel_profile: "adaptive".into(),
+            left_handed: false,
+            mouse_natural_scroll: false,
+            mouse_scroll_factor: 1.0,
+            touchpad_natural_scroll: true,
+            tap_to_click: true,
+            tap_and_drag: true,
+            disable_while_typing: true,
+            touchpad_scroll_factor: 1.0,
+            clickfinger: true,
+            follow_mouse: 1,
+        }
+    }
+}
+
+/// A program started once when Hyprland starts.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct StartupApp {
+    pub name: String,
+    pub command: String,
+    #[serde(default = "yes")]
+    pub enabled: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// A shortcut added in this app: either a command, or an existing action moved to new keys.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct CustomShortcut {
+    /// Display key, e.g. "SUPER + SHIFT + B".
+    pub keys: String,
+    /// What it does, as a Lua dispatcher expression, e.g. `hl.dsp.exec_cmd("firefox")`.
+    pub action: String,
+    /// Human label shown in the list.
+    pub label: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Shortcuts {
+    /// Shortcuts from hyprland.lua that are switched off (display keys).
+    pub disabled: Vec<String>,
+    pub custom: Vec<CustomShortcut>,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Settings {
     #[serde(default)]
@@ -103,6 +175,15 @@ pub struct Settings {
     pub appearance: Appearance,
     #[serde(default)]
     pub keyboard: Keyboard,
+    #[serde(default)]
+    pub pointer: Pointer,
+    #[serde(default)]
+    pub startup: Vec<StartupApp>,
+    #[serde(default)]
+    pub shortcuts: Shortcuts,
+    /// Set once the pointer settings were read from the running compositor.
+    #[serde(default)]
+    pub pointer_detected: bool,
 }
 
 pub fn home() -> PathBuf {
@@ -159,6 +240,30 @@ fn detect() -> Settings {
         workspaces: WorkspaceCfg::default(),
         appearance,
         keyboard,
+        pointer: detect_pointer(),
+        pointer_detected: true,
+        ..Default::default()
+    }
+}
+
+fn detect_pointer() -> Pointer {
+    let d = Pointer::default();
+    let b = |key: &str, def: bool| hypr::get_int(key).map(|v| v != 0).unwrap_or(def);
+    Pointer {
+        sensitivity: hypr::get_float("input:sensitivity").unwrap_or(d.sensitivity),
+        accel_profile: hypr::get_str("input:accel_profile")
+            .filter(|s| s == "flat" || s == "adaptive")
+            .unwrap_or(d.accel_profile),
+        left_handed: b("input:left_handed", d.left_handed),
+        mouse_natural_scroll: b("input:natural_scroll", d.mouse_natural_scroll),
+        mouse_scroll_factor: hypr::get_float("input:scroll_factor").unwrap_or(d.mouse_scroll_factor),
+        touchpad_natural_scroll: b("input:touchpad:natural_scroll", d.touchpad_natural_scroll),
+        tap_to_click: b("input:touchpad:tap-to-click", d.tap_to_click),
+        tap_and_drag: b("input:touchpad:tap-and-drag", d.tap_and_drag),
+        disable_while_typing: b("input:touchpad:disable_while_typing", d.disable_while_typing),
+        touchpad_scroll_factor: hypr::get_float("input:touchpad:scroll_factor").unwrap_or(d.touchpad_scroll_factor),
+        clickfinger: b("input:touchpad:clickfinger_behavior", d.clickfinger),
+        follow_mouse: hypr::get_int("input:follow_mouse").unwrap_or(d.follow_mouse),
     }
 }
 
@@ -189,6 +294,10 @@ pub fn load() -> Settings {
         }
     }
     settings.monitors = monitors;
+    if !settings.pointer_detected {
+        settings.pointer = detect_pointer();
+        settings.pointer_detected = true;
+    }
     settings
 }
 

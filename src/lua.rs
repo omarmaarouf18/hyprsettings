@@ -2,7 +2,7 @@
 //! `~/.config/hypr/hyprsettings.lua`, which `hyprland.lua` loads last.
 
 use crate::hypr::{self, lua_str};
-use crate::store::{home, Appearance, Keyboard, MonitorCfg, Settings};
+use crate::store::{home, Appearance, Keyboard, MonitorCfg, Pointer, Settings, Shortcuts, StartupApp};
 use std::path::PathBuf;
 
 const INCLUDE_BEGIN: &str = "-- >>> hyprsettings (managed by the HyprSettings app)";
@@ -55,6 +55,102 @@ pub fn keyboard_lua(k: &Keyboard) -> String {
     )
 }
 
+pub fn pointer_lua(p: &Pointer) -> String {
+    format!(
+        "hl.config({{ input = {{ sensitivity = {}, accel_profile = {}, left_handed = {}, natural_scroll = {}, \
+         scroll_factor = {}, follow_mouse = {}, touchpad = {{ natural_scroll = {}, [\"tap-to-click\"] = {}, \
+         [\"tap-and-drag\"] = {}, disable_while_typing = {}, scroll_factor = {}, clickfinger_behavior = {} }} }} }})",
+        trim_float(p.sensitivity.clamp(-1.0, 1.0)),
+        lua_str(&p.accel_profile),
+        p.left_handed,
+        p.mouse_natural_scroll,
+        trim_float(p.mouse_scroll_factor),
+        p.follow_mouse,
+        p.touchpad_natural_scroll,
+        p.tap_to_click,
+        p.tap_and_drag,
+        p.disable_while_typing,
+        trim_float(p.touchpad_scroll_factor),
+        p.clickfinger
+    )
+}
+
+/// Startup programs run once, when Hyprland starts (not on every reload).
+pub fn startup_lua(apps: &[StartupApp]) -> Vec<String> {
+    let enabled: Vec<&StartupApp> = apps.iter().filter(|a| a.enabled && !a.command.trim().is_empty()).collect();
+    if enabled.is_empty() {
+        return Vec::new();
+    }
+    let mut out = vec!["hl.on(\"hyprland.start\", function()".to_string()];
+    for app in enabled {
+        out.push(format!("  hl.exec_cmd({}) -- {}", lua_str(app.command.trim()), app.name.replace('\n', " ")));
+    }
+    out.push("end)".into());
+    out
+}
+
+/// Splits "SUPER + SHIFT + Q" into (["SUPER", "SHIFT"], "Q").
+pub fn split_keys(keys: &str) -> (Vec<String>, String) {
+    let mut parts: Vec<String> = keys.split('+').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect();
+    let key = parts.pop().unwrap_or_default();
+    (parts, key)
+}
+
+/// Every modifier order of a shortcut, since Hyprland matches unbinds by the exact text.
+pub fn key_spellings(keys: &str) -> Vec<String> {
+    let (mods, key) = split_keys(keys);
+    let mut out = Vec::new();
+    permute(&mods, &mut Vec::new(), &mut vec![false; mods.len()], &key, &mut out);
+    if out.is_empty() {
+        out.push(key);
+    }
+    out
+}
+
+fn permute(mods: &[String], cur: &mut Vec<String>, used: &mut Vec<bool>, key: &str, out: &mut Vec<String>) {
+    if cur.len() == mods.len() {
+        let mut parts = cur.clone();
+        parts.push(key.to_string());
+        let s = parts.join(" + ");
+        if !out.contains(&s) {
+            out.push(s);
+        }
+        return;
+    }
+    for i in 0..mods.len() {
+        if !used[i] {
+            used[i] = true;
+            cur.push(mods[i].clone());
+            permute(mods, cur, used, key, out);
+            cur.pop();
+            used[i] = false;
+        }
+    }
+}
+
+pub fn unbind_lua(keys: &str) -> String {
+    let list: Vec<String> = key_spellings(keys).iter().map(|k| lua_str(k)).collect();
+    format!("for _, k in ipairs({{ {} }}) do pcall(hl.unbind, k) end", list.join(", "))
+}
+
+pub fn custom_bind_lua(keys: &str, action: &str) -> String {
+    format!(
+        "{}\npcall(function() hl.bind({}, {}) end)",
+        unbind_lua(keys),
+        lua_str(keys.trim()),
+        action
+    )
+}
+
+pub fn shortcuts_lua(s: &Shortcuts) -> Vec<String> {
+    let mut out: Vec<String> = s.disabled.iter().map(|k| unbind_lua(k)).collect();
+    for c in &s.custom {
+        out.push(format!("-- {}", c.label.replace('\n', " ")));
+        out.push(custom_bind_lua(&c.keys, &c.action));
+    }
+    out
+}
+
 /// Workspace ranges per monitor, left to right: first monitor gets 1..n, the next n+1..2n.
 pub fn workspace_ranges(settings: &Settings) -> Vec<(String, u32, u32)> {
     let mut monitors: Vec<&MonitorCfg> = settings.monitors.iter().collect();
@@ -101,6 +197,15 @@ pub fn render(settings: &Settings) -> String {
     out.push(String::new());
     out.push("-- Keyboard".to_string());
     out.push(keyboard_lua(&settings.keyboard));
+    out.push(String::new());
+    out.push("-- Mouse and touchpad".to_string());
+    out.push(pointer_lua(&settings.pointer));
+    out.push(String::new());
+    out.push("-- Keyboard shortcuts".to_string());
+    out.extend(shortcuts_lua(&settings.shortcuts));
+    out.push(String::new());
+    out.push("-- Startup applications".to_string());
+    out.extend(startup_lua(&settings.startup));
     out.push(String::new());
     out.join("\n")
 }
@@ -171,6 +276,10 @@ pub fn apply_keyboard(settings: &Settings) -> Result<(), String> {
     hypr::eval(&keyboard_lua(&settings.keyboard))
 }
 
+pub fn apply_pointer(settings: &Settings) -> Result<(), String> {
+    hypr::eval(&pointer_lua(&settings.pointer))
+}
+
 fn trim_float(v: f64) -> String {
     let s = format!("{v:.3}");
     let s = s.trim_end_matches('0').trim_end_matches('.');
@@ -207,6 +316,34 @@ mod tests {
         let r = workspace_ranges(&s);
         assert_eq!(r[0], ("HDMI-A-1".into(), 1, 5));
         assert_eq!(r[1], ("eDP-1".into(), 6, 10));
+    }
+
+    #[test]
+    fn shortcut_spellings_cover_every_modifier_order() {
+        let all = key_spellings("SUPER + SHIFT + Q");
+        assert_eq!(all, vec!["SUPER + SHIFT + Q", "SHIFT + SUPER + Q"]);
+        assert_eq!(key_spellings("Print"), vec!["Print"]);
+        assert_eq!(key_spellings("SUPER + CTRL + ALT + T").len(), 6);
+    }
+
+    #[test]
+    fn startup_runs_once_on_start() {
+        let apps = vec![
+            StartupApp { name: "Discord".into(), command: "discord --start-minimized".into(), enabled: true },
+            StartupApp { name: "Off".into(), command: "x".into(), enabled: false },
+        ];
+        let lua = startup_lua(&apps).join("\n");
+        assert!(lua.starts_with("hl.on(\"hyprland.start\""));
+        assert!(lua.contains("hl.exec_cmd(\"discord --start-minimized\")"));
+        assert!(!lua.contains("\"x\""));
+        assert!(startup_lua(&apps[1..]).is_empty());
+    }
+
+    #[test]
+    fn pointer_uses_hyphenated_touchpad_keys() {
+        let lua = pointer_lua(&Pointer::default());
+        assert!(lua.contains("[\"tap-to-click\"] = true"));
+        assert!(lua.contains("accel_profile = \"adaptive\""));
     }
 
     #[test]

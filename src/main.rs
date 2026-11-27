@@ -1,7 +1,10 @@
 mod cmd;
+mod desktop;
 mod hypr;
 mod lua;
+mod noctalia;
 mod pages;
+mod shortcuts_src;
 mod store;
 
 use adw::prelude::*;
@@ -12,6 +15,7 @@ use std::rc::Rc;
 const APP_ID: &str = "io.github.omarmaarouf18.HyprSettings";
 
 struct PageDef {
+    section: &'static str,
     id: &'static str,
     title: &'static str,
     icon: &'static str,
@@ -19,14 +23,26 @@ struct PageDef {
 }
 
 const PAGES: &[PageDef] = &[
-    PageDef { id: "network", title: "Network", icon: "network-wireless-symbolic", build: pages::network::build },
-    PageDef { id: "bluetooth", title: "Bluetooth", icon: "bluetooth-symbolic", build: pages::bluetooth::build },
-    PageDef { id: "displays", title: "Displays", icon: "video-display-symbolic", build: pages::displays::build },
-    PageDef { id: "workspaces", title: "Workspaces", icon: "view-grid-symbolic", build: pages::workspaces::build },
-    PageDef { id: "appearance", title: "Appearance", icon: "applications-graphics-symbolic", build: pages::appearance::build },
-    PageDef { id: "keyboard", title: "Keyboard", icon: "input-keyboard-symbolic", build: pages::keyboard::build },
-    PageDef { id: "printers", title: "Printers", icon: "printer-symbolic", build: pages::printers::build },
-    PageDef { id: "shell", title: "Desktop Shell", icon: "preferences-desktop-symbolic", build: pages::shell::build },
+    PageDef { section: "Connections", id: "network", title: "Network", icon: "network-wireless-symbolic", build: pages::network::build },
+    PageDef { section: "Connections", id: "bluetooth", title: "Bluetooth", icon: "bluetooth-symbolic", build: pages::bluetooth::build },
+    PageDef { section: "Devices", id: "displays", title: "Displays", icon: "video-display-symbolic", build: pages::displays::build },
+    PageDef { section: "Devices", id: "sound", title: "Sound", icon: "audio-speakers-symbolic", build: pages::sound::build },
+    PageDef { section: "Devices", id: "power", title: "Power", icon: "battery-good-symbolic", build: pages::power::build },
+    PageDef { section: "Devices", id: "mouse", title: "Mouse & Touchpad", icon: "input-mouse-symbolic", build: pages::mouse::build },
+    PageDef { section: "Devices", id: "keyboard", title: "Keyboard", icon: "input-keyboard-symbolic", build: pages::keyboard::build },
+    PageDef { section: "Devices", id: "shortcuts", title: "Keyboard Shortcuts", icon: "preferences-desktop-keyboard-shortcuts-symbolic", build: pages::shortcuts::build },
+    PageDef { section: "Devices", id: "printers", title: "Printers", icon: "printer-symbolic", build: pages::printers::build },
+    PageDef { section: "Desktop", id: "theme", title: "Appearance", icon: "preferences-desktop-appearance-symbolic", build: pages::theme::build },
+    PageDef { section: "Desktop", id: "bar", title: "Top Bar", icon: "view-continuous-symbolic", build: pages::bar::build },
+    PageDef { section: "Desktop", id: "dock", title: "Dock", icon: "user-bookmarks-symbolic", build: pages::dock::build },
+    PageDef { section: "Desktop", id: "launcher", title: "App Launcher", icon: "view-app-grid-symbolic", build: pages::launcher::build },
+    PageDef { section: "Desktop", id: "windows", title: "Windows", icon: "window-symbolic", build: pages::appearance::build },
+    PageDef { section: "Desktop", id: "workspaces", title: "Workspaces", icon: "view-grid-symbolic", build: pages::workspaces::build },
+    PageDef { section: "Desktop", id: "notifications", title: "Notifications", icon: "preferences-system-notifications-symbolic", build: pages::notifications::build },
+    PageDef { section: "Desktop", id: "lock", title: "Lock & Idle", icon: "system-lock-screen-symbolic", build: pages::lock::build },
+    PageDef { section: "System", id: "apps", title: "Apps", icon: "application-x-executable-symbolic", build: pages::apps::build },
+    PageDef { section: "System", id: "datetime", title: "Date, Time & Language", icon: "preferences-system-time-symbolic", build: pages::datetime::build },
+    PageDef { section: "System", id: "about", title: "About & Updates", icon: "help-about-symbolic", build: pages::about::build },
 ];
 
 fn sidebar_row(def: &PageDef) -> gtk::ListBoxRow {
@@ -45,7 +61,15 @@ fn sidebar_row(def: &PageDef) -> gtk::ListBoxRow {
     row
 }
 
-fn build_ui(app: &adw::Application) {
+fn build_ui(app: &adw::Application, start_page: Option<&str>) {
+    // A second launch (e.g. `hyprsettings --page sound`) focuses the open window.
+    if let Some(win) = app.active_window() {
+        if let Some(page) = start_page {
+            let _ = win.activate_action("win.show-page", Some(&page.to_variant()));
+        }
+        win.present();
+        return;
+    }
     let settings = Rc::new(RefCell::new(store::load()));
     let toasts = adw::ToastOverlay::new();
 
@@ -56,7 +80,20 @@ fn build_ui(app: &adw::Application) {
         let save = save.clone();
         Rc::new(move || save.set_sensitive(true))
     };
-    let ctx = Ctx { settings: settings.clone(), toasts: toasts.clone(), dirty };
+    let shell = noctalia::Live::load();
+    {
+        let toasts = toasts.clone();
+        *shell.on_error.borrow_mut() = Some(Rc::new(move |e: String| {
+            toasts.add_toast(adw::Toast::new(&format!("Could not save shell settings: {e}")));
+        }));
+    }
+    let ctx = Ctx {
+        settings: settings.clone(),
+        toasts: toasts.clone(),
+        dirty,
+        shell,
+        reload_on_save: Rc::new(std::cell::Cell::new(false)),
+    };
 
     {
         let ctx = ctx.clone();
@@ -66,6 +103,12 @@ fn build_ui(app: &adw::Application) {
             match result {
                 Ok(()) => {
                     button.set_sensitive(false);
+                    if ctx.reload_on_save.replace(false) {
+                        if let Err(e) = hypr::reload() {
+                            ctx.toast(&format!("Saved, but Hyprland could not reload: {e}"));
+                            return;
+                        }
+                    }
                     ctx.toast("Saved. Your settings now load with Hyprland.");
                 }
                 Err(e) => ctx.toast(&format!("Could not save: {e}")),
@@ -95,6 +138,23 @@ fn build_ui(app: &adw::Application) {
     for def in PAGES {
         list.append(&sidebar_row(def));
     }
+    // Section titles above the first page of each group.
+    list.set_header_func(|row, before| {
+        let section = |r: &gtk::ListBoxRow| PAGES.iter().find(|d| d.id == r.widget_name().as_str()).map(|d| d.section);
+        let mine = section(row);
+        if before.and_then(section) == mine || mine.is_none() {
+            row.set_header(None::<&gtk::Widget>);
+            return;
+        }
+        let label = gtk::Label::new(mine);
+        label.set_xalign(0.0);
+        label.add_css_class("caption-heading");
+        label.add_css_class("dim-label");
+        label.set_margin_start(12);
+        label.set_margin_top(if before.is_some() { 14 } else { 4 });
+        label.set_margin_bottom(4);
+        row.set_header(Some(&label));
+    });
     let sidebar_scroll = gtk::ScrolledWindow::new();
     sidebar_scroll.set_hscrollbar_policy(gtk::PolicyType::Never);
     sidebar_scroll.set_child(Some(&list));
@@ -123,7 +183,20 @@ fn build_ui(app: &adw::Application) {
             }
         });
     }
-    list.select_row(list.row_at_index(0).as_ref());
+    let first = start_page.and_then(|id| PAGES.iter().position(|d| d.id == id)).unwrap_or(0);
+    list.select_row(list.row_at_index(first as i32).as_ref());
+
+    // Lets a page jump to another one: button.set_action_name("win.show-page") + page id.
+    let show_page = gtk::gio::SimpleAction::new("show-page", Some(gtk::glib::VariantTy::STRING));
+    {
+        let list = list.clone();
+        show_page.connect_activate(move |_, target| {
+            let Some(id) = target.and_then(|v| v.str().map(str::to_string)) else { return };
+            if let Some(i) = PAGES.iter().position(|d| d.id == id) {
+                list.select_row(list.row_at_index(i as i32).as_ref());
+            }
+        });
+    }
 
     toasts.set_child(Some(&split));
 
@@ -144,11 +217,29 @@ fn build_ui(app: &adw::Application) {
     ));
     narrow.add_setter(&split, "collapsed", Some(&true.to_value()));
     window.add_breakpoint(narrow);
+    window.add_action(&show_page);
+    // Shell edits are written a moment after the last change; don't lose them on close.
+    {
+        let shell = ctx.shell.clone();
+        window.connect_close_request(move |_| {
+            shell.flush();
+            gtk::glib::Propagation::Proceed
+        });
+    }
     window.present();
 }
 
 fn main() -> gtk::glib::ExitCode {
+    // `hyprsettings --page <id>` opens one page directly (ids: network, sound, power, …).
+    let args: Vec<String> = std::env::args().collect();
+    let page = args.iter().position(|a| a == "--page").and_then(|i| args.get(i + 1)).cloned();
+    if args.iter().any(|a| a == "--list-pages") {
+        for def in PAGES {
+            println!("{:<14} {}", def.id, def.title);
+        }
+        return gtk::glib::ExitCode::SUCCESS;
+    }
     let app = adw::Application::builder().application_id(APP_ID).build();
-    app.connect_activate(build_ui);
-    app.run()
+    app.connect_activate(move |app| build_ui(app, page.as_deref()));
+    app.run_with_args(&args[..1])
 }

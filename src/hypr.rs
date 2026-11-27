@@ -60,6 +60,7 @@ pub fn monitors() -> Vec<LiveMonitor> {
 struct OptionValue {
     int: Option<i64>,
     float: Option<f64>,
+    bool: Option<bool>,
     str: Option<String>,
     custom: Option<String>,
 }
@@ -74,6 +75,7 @@ fn option(name: &str) -> Option<OptionValue> {
 pub fn get_int(name: &str) -> Option<i64> {
     let v = option(name)?;
     v.int
+        .or_else(|| v.bool.map(i64::from))
         .or_else(|| v.float.map(|f| f.round() as i64))
         .or_else(|| v.custom.as_deref().and_then(|c| c.split_whitespace().next()?.parse().ok()))
 }
