@@ -13,6 +13,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     layout.add(&shell_switch(ctx, "Show apps as a grid", "Off shows a list", &l("app_grid"), true));
     layout.add(&shell_switch(ctx, "Category tabs", "", &l("categories"), false));
     layout.add(&shell_switch(ctx, "Hide apps that are pinned to the dock", "Avoids showing the same app twice", &l("hide_dock_pinned"), false));
+    layout.add(&shell_switch(ctx, "Arrange apps by hand", "Drag apps and folders anywhere in the grid. Your order stays; use doesn't reshuffle it.", &l("arrange_freely"), false));
     layout.add(&shell_switch(ctx, "Open apps with a double click", "One click only selects, so a stray click doesn't launch anything. Enter still opens.", &l("double_click_to_open"), false));
     layout.add(&shell_int(ctx, "Width", "", &l("width"), 560, 1100, 10, 760));
 
