@@ -337,12 +337,13 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, i: &Info) -> Vec<adw::Prefere
     updates.add(&run_row);
 
     let advanced = group("Advanced", None);
-    let (row, open) = button_row("All desktop shell settings", "Noctalia's full settings window, for rarely used options", "Open");
+    let (row, open) = button_row("Advanced shell settings", "Noctalia's own window, for rarely used options (templates, plugins, hooks)", "Open");
     {
         let ctx = ctx.clone();
         open.connect_clicked(move |_| {
             let ctx = ctx.clone();
-            noctalia::msg_async(&["settings-open"], move |r| {
+            // settings-open may be redirected back to this app; ask for Noctalia's own window.
+            noctalia::msg_async(&["settings-open-builtin"], move |r| {
                 if let Err(e) = r {
                     ctx.toast(&format!("Could not open: {e}"));
                 }
@@ -350,6 +351,17 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, i: &Info) -> Vec<adw::Prefere
         });
     }
     advanced.add(&row);
+    let unified = adw::SwitchRow::new();
+    unified.set_title("Use this app for all settings");
+    unified.set_subtitle("Settings buttons in the bar, control center and launcher open this app");
+    unified.set_active(ctx.shell.string(&["shell", "settings_command"], "").contains("hyprsettings"));
+    {
+        let shell = ctx.shell.clone();
+        unified.connect_active_notify(move |r| {
+            shell.set(&["shell", "settings_command"], if r.is_active() { "$HOME/.local/bin/hyprsettings --page {page}" } else { "" });
+        });
+    }
+    advanced.add(&unified);
     let (row, reload) = button_row("Reload Hyprland", "Re-reads hyprland.lua and the settings saved here", "Reload");
     {
         let ctx = ctx.clone();

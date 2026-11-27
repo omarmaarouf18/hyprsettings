@@ -229,10 +229,37 @@ fn build_ui(app: &adw::Application, start_page: Option<&str>) {
     window.present();
 }
 
+/// Accepts this app's page ids and Noctalia's settings section names, so Noctalia's
+/// "open settings" buttons (shell.settings_command = "hyprsettings --page {page}") land on
+/// the matching page. Unknown names open the first page.
+fn page_alias(name: &str) -> &str {
+    match name.to_ascii_lowercase().as_str() {
+        "appearance" | "wallpaper" | "templates" | "theme" => "theme",
+        "lock-screen" | "lockscreen" | "idle" | "security" | "lock" => "lock",
+        "panels" | "bar" => "bar",
+        "dock" => "dock",
+        "launcher" => "launcher",
+        "notifications" | "osd" | "control-center" => "notifications",
+        "power" | "battery" => "power",
+        "keybinds" | "shortcuts" => "shortcuts",
+        "location" | "calendar" | "datetime" | "time" => "datetime",
+        "system" | "services" | "shell" | "about" | "hooks" | "plugins" => "about",
+        "audio" | "sound" => "sound",
+        "network" | "wifi" => "network",
+        "bluetooth" => "bluetooth",
+        "display" | "displays" | "monitor" => "displays",
+        _ => PAGES.iter().find(|d| d.id == name).map(|d| d.id).unwrap_or(""),
+    }
+}
+
 fn main() -> gtk::glib::ExitCode {
     // `hyprsettings --page <id>` opens one page directly (ids: network, sound, power, …).
     let args: Vec<String> = std::env::args().collect();
-    let page = args.iter().position(|a| a == "--page").and_then(|i| args.get(i + 1)).cloned();
+    let page = args
+        .iter()
+        .position(|a| a == "--page")
+        .and_then(|i| args.get(i + 1))
+        .map(|p| page_alias(p).to_string());
     if args.iter().any(|a| a == "--list-pages") {
         for def in PAGES {
             println!("{:<14} {}", def.id, def.title);
