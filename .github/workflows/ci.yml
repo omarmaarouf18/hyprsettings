@@ -23,14 +23,19 @@ jobs:
       image: fedora:44
     steps:
       - name: Install dependencies
-        run: dnf install -y --setopt=install_weak_deps=False git rust cargo gtk4-devel libadwaita-devel bash
+        run: dnf install -y --setopt=install_weak_deps=False git rust cargo gtk4-devel libadwaita-devel bash python3
 
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
       - name: Shell scripts parse
-        run: for f in tools/*; do head -1 "$f" | grep -q bash && bash -n "$f"; done; sh -n install.sh
+        run: |
+          for f in tools/*; do
+            if head -1 "$f" | grep -q bash; then bash -n "$f"; fi
+            if head -1 "$f" | grep -q python; then python3 -m py_compile "$f"; fi
+          done
+          sh -n install.sh
 
       - name: Test
         run: cargo test --locked || cargo test
