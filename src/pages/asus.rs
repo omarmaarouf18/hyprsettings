@@ -33,7 +33,8 @@ pub const KEYS: &[(&str, &str, &str)] = &[
     ("XF86Launch4", "Lighting key (Fn+F4): next keyboard effect", "aura-next"),
     ("XF86KbdBrightnessUp", "Keyboard light up", "kbd up"),
     ("XF86KbdBrightnessDown", "Keyboard light down", "kbd down"),
-    ("XF86Launch3", "Armoury Crate key: open this page", "@hyprsettings --page asus"),
+    ("XF86Launch3", "Armoury Crate key: next performance mode", "profile-next"),
+    ("XF86Launch1", "ROG key (older models): next performance mode", "profile-next"),
 ];
 
 /// Lua for the ASUS keys (empty when switched off).
@@ -197,7 +198,7 @@ mod tests {
         let lua = keys_lua(true).join("\n");
         assert!(lua.contains("code:478"));
         assert!(lua.contains("hs-asus profile-next"));
-        assert!(lua.contains("hyprsettings --page asus"));
+        assert!(lua.contains("XF86Launch3"));
         assert!(keys_lua(false).is_empty());
     }
 }

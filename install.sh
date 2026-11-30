@@ -8,4 +8,5 @@ install -Dm755 tools/hs-sound-events "$HOME/.local/bin/hs-sound-events"
 install -Dm755 target/release/hyprsettings "$HOME/.local/bin/hyprsettings"
 install -Dm644 data/io.github.omarmaarouf18.HyprSettings.desktop \
   "$HOME/.local/share/applications/io.github.omarmaarouf18.HyprSettings.desktop"
+"$HOME/.local/bin/hyprsettings" --refresh 2>/dev/null || true
 echo "Installed. Open \"Hyprland Settings\" from the launcher, or run: hyprsettings"

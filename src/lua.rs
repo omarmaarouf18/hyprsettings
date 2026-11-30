@@ -373,6 +373,24 @@ fn ensure_include() -> Result<(), String> {
     Ok(())
 }
 
+/// After an update the generated file can be older than this app (new keys, fixed binds).
+/// Rewrites it from the saved settings when it differs, and applies the ASUS keys live.
+/// Saved settings only: nothing the user hasn't pressed Save on gets written.
+pub fn refresh_generated(settings: &Settings) {
+    if !crate::store::saved_exists() {
+        return;
+    }
+    let current = std::fs::read_to_string(settings_lua_path()).unwrap_or_default();
+    if current == render(settings) {
+        return;
+    }
+    if write(settings).is_ok() && crate::pages::asus::is_asus() {
+        for line in crate::pages::asus::keys_lua(settings.asus.keys) {
+            let _ = hypr::eval(&line);
+        }
+    }
+}
+
 pub fn write(settings: &Settings) -> Result<(), String> {
     std::fs::create_dir_all(hypr_dir()).map_err(|e| e.to_string())?;
     std::fs::write(settings_lua_path(), render(settings)).map_err(|e| e.to_string())?;

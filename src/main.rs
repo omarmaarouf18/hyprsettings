@@ -72,6 +72,7 @@ fn build_ui(app: &adw::Application, start_page: Option<&str>) {
         return;
     }
     let settings = Rc::new(RefCell::new(store::load()));
+    lua::refresh_generated(&settings.borrow());
     let toasts = adw::ToastOverlay::new();
 
     let save = gtk::Button::with_label("Save");
@@ -265,6 +266,11 @@ fn main() -> gtk::glib::ExitCode {
         .position(|a| a == "--page")
         .and_then(|i| args.get(i + 1))
         .map(|p| page_alias(p).to_string());
+    // After an update: regenerate hyprsettings.lua from the saved settings, then exit.
+    if args.iter().any(|a| a == "--refresh") {
+        lua::refresh_generated(&store::load());
+        return gtk::glib::ExitCode::SUCCESS;
+    }
     if args.iter().any(|a| a == "--list-pages") {
         for def in PAGES {
             println!("{:<14} {}", def.id, def.title);

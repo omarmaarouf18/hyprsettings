@@ -5,6 +5,7 @@
 #   hs-asus kbd up|down|off|low|med|high
 #   hs-asus aura-next              next keyboard lighting effect (Fn+F4)
 #   hs-asus status                 key=value lines for the settings app
+#   hs-asus keytest                show what the ASUS keys send (asks for your password)
 #   hs-asus install                install asusctl, supergfxctl and ROG Control Center
 #
 # asusctl changed its command line between versions (asusctl -k high, then
@@ -179,7 +180,14 @@ install_tools() {
   echo "Done. Log out and back in once so everything picks it up."
 }
 
+keytest() {
+  have libinput || { echo "Install libinput tools first (libinput-utils on Fedora)"; return 1; }
+  echo "Press the ASUS keys (Armoury Crate, Fn+F4, Fn+F5...) for 15 seconds; send me the lines."
+  sudo timeout 15 libinput debug-events --show-keycodes 2>/dev/null | grep --line-buffered -E 'KEYBOARD_KEY' | grep --line-buffered pressed
+}
+
 case "${1:-}" in
+  keytest) keytest ;;
   profile-next) profile_next ;;
   kbd) kbd "${2:-}" ;;
   aura-next) aura_next ;;

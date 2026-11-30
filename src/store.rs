@@ -337,6 +337,11 @@ fn detect_pointer() -> Pointer {
 }
 
 /// Saved settings merged with the monitors that are connected right now.
+/// True once the user has pressed Save at least once.
+pub fn saved_exists() -> bool {
+    json_path().is_file()
+}
+
 pub fn load() -> Settings {
     let saved: Option<Settings> = std::fs::read_to_string(json_path())
         .ok()
