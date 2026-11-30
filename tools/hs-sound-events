@@ -144,6 +144,65 @@ def new_device_sink(index):
     return None
 
 
+# --- ALSA jack fallback -------------------------------------------------------------------
+# Some codecs leave PipeWire's ports at "availability unknown", so the plug never shows up as a
+# port change. The kernel still reports the jack through ALSA controls ("Headphone Jack");
+# read those once a second for cards with a combo jack.
+
+JACK_NAMES = ("Headphone Jack", "Front Headphone Jack", "Headphone Mic Jack", "Headset Mic Jack")
+_last_ask = [0.0]
+
+
+def alsa_card_index(card):
+    props = card.get("properties", {})
+    for key in ("alsa.card", "api.alsa.card"):
+        if str(props.get(key, "")).isdigit():
+            return props[key]
+    return None
+
+
+def alsa_jack_in(index):
+    """True / False from the card's headphone jack control; None when it has none."""
+    if not shutil.which("amixer"):
+        return None
+    for name in JACK_NAMES:
+        try:
+            out = subprocess.run(
+                ["amixer", "-c", str(index), "cget", f"iface=CARD,name={name}"],
+                capture_output=True, text=True, timeout=3,
+            ).stdout
+        except (OSError, subprocess.SubprocessError):
+            return None
+        for line in out.splitlines():
+            line = line.strip()
+            if line.startswith(": values="):
+                return line.split("=", 1)[1].strip().lower() == "on"
+    return None
+
+
+def ask_once(card):
+    """One question per plug, whichever watcher sees it first."""
+    now = time.monotonic()
+    if now - _last_ask[0] < 5:
+        return
+    _last_ask[0] = now
+    threading.Thread(target=ask_what_was_plugged, args=(card,), daemon=True).start()
+
+
+def watch_alsa_jacks():
+    cards = [c for c in pactl_json("list", "cards") if has_combo_jack(c) and alsa_card_index(c) is not None]
+    state = {alsa_card_index(c): alsa_jack_in(alsa_card_index(c)) for c in cards}
+    while True:
+        time.sleep(1)
+        for card in cards:
+            index = alsa_card_index(card)
+            now = alsa_jack_in(index)
+            if now and state.get(index) is False:
+                ask_once(card)
+            if now is not None:
+                state[index] = now
+
+
 def check():
     """hs-sound-events --check: what the jack detection sees (plug and unplug, run again)."""
     for card in pactl_json("list", "cards"):
@@ -152,6 +211,8 @@ def check():
             continue
         print(card_label(card), "-", card.get("name"))
         print("  headphones plugged in:", headphones_in(card), "| combo jack:", has_combo_jack(card))
+        index = alsa_card_index(card)
+        print("  ALSA card:", index, "| ALSA jack says plugged in:", alsa_jack_in(index) if index is not None else "n/a")
         for p in ports:
             print(f"  {p['name']:40} {p.get('availability', '?')}")
     return 0
@@ -163,6 +224,7 @@ def main():
     if not shutil.which("pactl"):
         print("hs-sound-events: pactl is missing (install pipewire-pulseaudio)", file=sys.stderr)
         return 1
+    threading.Thread(target=watch_alsa_jacks, daemon=True).start()
     while True:
         plugged = {c.get("name"): headphones_in(c) for c in pactl_json("list", "cards")}
         known_sinks = {str(s.get("index")) for s in pactl_json("list", "sinks")}
@@ -174,7 +236,7 @@ def main():
                     name = card.get("name")
                     now = headphones_in(card)
                     if now and not plugged.get(name) and has_combo_jack(card):
-                        threading.Thread(target=ask_what_was_plugged, args=(card,), daemon=True).start()
+                        ask_once(card)
                     plugged[name] = now
             elif line.startswith("Event 'new' on sink #"):
                 index = line.rsplit("#", 1)[-1]
