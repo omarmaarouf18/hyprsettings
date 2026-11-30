@@ -14,11 +14,14 @@ pub mod lock;
 pub mod mouse;
 pub mod network;
 pub mod notifications;
+pub mod phone;
+pub mod privacy;
 pub mod power;
 pub mod printers;
 pub mod shortcuts;
 pub mod sound;
 pub mod theme;
+pub mod users;
 pub mod workspaces;
 
 use crate::noctalia::Live;

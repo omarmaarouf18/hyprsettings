@@ -266,6 +266,59 @@ fn services_group(ctx: &Ctx) -> adw::PreferencesGroup {
     g
 }
 
+/// Firmware (BIOS, SSD, dock, keyboard…) from the vendor through fwupd / LVFS.
+fn firmware_group(ctx: &Ctx) -> adw::PreferencesGroup {
+    let g = group("Firmware", Some("BIOS and device updates from the manufacturer. They can fix sleep, battery and hardware bugs."));
+    if !cmd::exists("fwupdmgr") {
+        let (row, install) = button_row("Firmware updates aren't set up", "fwupd", "Install");
+        let ctx = ctx.clone();
+        install.connect_clicked(move |_| {
+            if let Err(e) = cmd::run_in_terminal("Firmware", "sudo dnf install -y fwupd") {
+                ctx.toast(&format!("Could not open a terminal: {e}"));
+            }
+        });
+        g.add(&row);
+        return g;
+    }
+    let (row, check) = button_row("Firmware updates", "Not checked yet", "Check");
+    {
+        let (ctx, row) = (ctx.clone(), row.clone());
+        check.connect_clicked(move |b| {
+            b.set_sensitive(false);
+            row.set_subtitle("Checking…");
+            let (ctx, row, b) = (ctx.clone(), row.clone(), b.clone());
+            cmd::bg(
+                || {
+                    let _ = cmd::run_str("fwupdmgr", &["refresh", "--force"]);
+                    cmd::run_str("fwupdmgr", &["get-updates", "--json"]).map(|j| j.matches("\"Version\"").count())
+                },
+                move |r| {
+                    b.set_sensitive(true);
+                    match r {
+                        Ok(0) | Err(_) => row.set_subtitle("Everything is up to date"),
+                        Ok(n) => {
+                            row.set_subtitle(&format!("{n} update(s) available"));
+                            ctx.toast("Firmware updates found: press Update");
+                        }
+                    }
+                },
+            );
+        });
+    }
+    g.add(&row);
+    let (row, update) = button_row("Install firmware updates", "Runs in a terminal; some need a restart, keep the charger plugged in", "Update");
+    {
+        let ctx = ctx.clone();
+        update.connect_clicked(move |_| {
+            if let Err(e) = cmd::run_in_terminal("Firmware", "fwupdmgr refresh --force; fwupdmgr update") {
+                ctx.toast(&format!("Could not open a terminal: {e}"));
+            }
+        });
+    }
+    g.add(&row);
+    g
+}
+
 fn info_row(title: &str, value: &str) -> adw::ActionRow {
     let row = status_row(title, value);
     row.add_css_class("property");
@@ -385,7 +438,7 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, i: &Info) -> Vec<adw::Prefere
     advanced.add(&info_row("Hyprland settings file", &crate::lua::settings_lua_path().to_string_lossy()));
     advanced.add(&info_row("Shell settings file", &noctalia::settings_path().to_string_lossy()));
 
-    vec![health_group(ctx), device, software, updates, services_group(ctx), advanced]
+    vec![health_group(ctx), device, software, updates, firmware_group(ctx), services_group(ctx), advanced]
 }
 
 pub fn build(ctx: &Ctx) -> adw::PreferencesPage {

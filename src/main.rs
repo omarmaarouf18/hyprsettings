@@ -27,6 +27,7 @@ struct PageDef {
 const PAGES: &[PageDef] = &[
     PageDef { section: "Connections", id: "network", title: "Network", icon: "network-wireless-symbolic", build: pages::network::build },
     PageDef { section: "Connections", id: "bluetooth", title: "Bluetooth", icon: "bluetooth-symbolic", build: pages::bluetooth::build },
+    PageDef { section: "Connections", id: "phone", title: "Phone", icon: "phone-symbolic", build: pages::phone::build },
     PageDef { section: "Devices", id: "displays", title: "Displays", icon: "video-display-symbolic", build: pages::displays::build },
     PageDef { section: "Devices", id: "sound", title: "Sound", icon: "audio-speakers-symbolic", build: pages::sound::build },
     PageDef { section: "Devices", id: "power", title: "Power", icon: "battery-good-symbolic", build: pages::power::build },
@@ -44,7 +45,9 @@ const PAGES: &[PageDef] = &[
     PageDef { section: "Desktop", id: "notifications", title: "Notifications", icon: "preferences-system-notifications-symbolic", build: pages::notifications::build },
     PageDef { section: "System", id: "apps", title: "Apps", icon: "application-x-executable-symbolic", build: pages::apps::build },
     PageDef { section: "System", id: "accessibility", title: "Accessibility", icon: "preferences-desktop-accessibility-symbolic", build: pages::accessibility::build },
-    PageDef { section: "System", id: "lock", title: "Lock & Privacy", icon: "system-lock-screen-symbolic", build: pages::lock::build },
+    PageDef { section: "System", id: "lock", title: "Lock & Idle", icon: "system-lock-screen-symbolic", build: pages::lock::build },
+    PageDef { section: "System", id: "privacy", title: "Privacy", icon: "preferences-system-privacy-symbolic", build: pages::privacy::build },
+    PageDef { section: "System", id: "users", title: "Users", icon: "system-users-symbolic", build: pages::users::build },
     PageDef { section: "System", id: "datetime", title: "Date, Time & Language", icon: "preferences-system-time-symbolic", build: pages::datetime::build },
     PageDef { section: "System", id: "about", title: "About & Updates", icon: "help-about-symbolic", build: pages::about::build },
 ];
