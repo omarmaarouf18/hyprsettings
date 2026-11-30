@@ -355,6 +355,7 @@ fn ensure_include() -> Result<(), String> {
     remove_block(&mut src, LEGACY_MONITORS_BEGIN, LEGACY_MONITORS_END);
     let file = settings_lua_path();
     let file = lua_str(&file.to_string_lossy());
+    let user = lua_str(&hypr_dir().join("user.lua").to_string_lossy());
     let include = format!(
         "{INCLUDE_BEGIN}\n\
          local hyprsettings_file = {file}\n\
@@ -364,6 +365,12 @@ fn ensure_include() -> Result<(), String> {
          package.loaded[\"hyprsettings\"] = nil\n  hyprsettings_ok, hyprsettings_err = pcall(require, \"hyprsettings\")\nend\n\
          if not hyprsettings_ok then\n  \
          pcall(hl.notification.create, {{ text = \"HyprSettings: \" .. tostring(hyprsettings_err), timeout = 8000, icon = \"error\" }})\nend\n\
+         -- Your own changes: ~/.config/hypr/user.lua loads last, so it wins over everything above.\n\
+         -- Nothing (HyprSettings, hd apply, updates) ever writes to it.\n\
+         local user_file = {user}\n\
+         if dofile then\n  local user_ok, user_err = pcall(dofile, user_file)\n  \
+         if not user_ok and not tostring(user_err):find(\"No such file\", 1, true) then\n    \
+         pcall(hl.notification.create, {{ text = \"user.lua: \" .. tostring(user_err), timeout = 8000, icon = \"error\" }})\n  end\nend\n\
          {INCLUDE_END}\n"
     );
     let new_src = format!("{}\n\n{include}", src.trim_end());
@@ -382,6 +389,7 @@ pub fn refresh_generated(settings: &Settings) {
     }
     let current = std::fs::read_to_string(settings_lua_path()).unwrap_or_default();
     if current == render(settings) {
+        let _ = ensure_include(); // the include block itself can be newer (user.lua)
         return;
     }
     if write(settings).is_ok() && crate::pages::asus::is_asus() {
