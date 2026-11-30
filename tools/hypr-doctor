@@ -166,6 +166,9 @@ fi
 active cups && report ok devices "Printing (CUPS)" || report warn devices "Printing service off" "" "sudo systemctl enable --now cups"
 have system-config-printer || report warn devices "Printer setup tool missing" "Add printer button" "sudo dnf install system-config-printer"
 have powerprofilesctl && report ok devices "Power modes" || report warn devices "Power modes unavailable" "" "sudo dnf install tuned-ppd"
+if grep -q ASUS /sys/class/dmi/id/sys_vendor 2>/dev/null && ! have asusctl; then
+  report warn devices "ASUS tools not installed" "keyboard lighting, fan modes and the ASUS keys need asusctl" "hs-asus install"
+fi
 if lspci 2>/dev/null | grep -qi nvidia; then
   if grep -q '^nvidia ' /proc/modules 2>/dev/null; then
     report ok devices "NVIDIA driver loaded" "$(modinfo -F version nvidia 2>/dev/null)"

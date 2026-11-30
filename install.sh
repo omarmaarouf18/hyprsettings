@@ -3,6 +3,7 @@
 set -e
 cargo build --release
 install -Dm755 tools/hypr-doctor "$HOME/.local/bin/hypr-doctor"
+install -Dm755 tools/hs-asus "$HOME/.local/bin/hs-asus"
 install -Dm755 target/release/hyprsettings "$HOME/.local/bin/hyprsettings"
 install -Dm644 data/io.github.omarmaarouf18.HyprSettings.desktop \
   "$HOME/.local/share/applications/io.github.omarmaarouf18.HyprSettings.desktop"

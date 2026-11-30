@@ -32,6 +32,7 @@ const PAGES: &[PageDef] = &[
     PageDef { section: "Devices", id: "keyboard", title: "Keyboard", icon: "input-keyboard-symbolic", build: pages::keyboard::build },
     PageDef { section: "Devices", id: "shortcuts", title: "Keyboard Shortcuts", icon: "preferences-desktop-keyboard-shortcuts-symbolic", build: pages::shortcuts::build },
     PageDef { section: "Devices", id: "printers", title: "Printers", icon: "printer-symbolic", build: pages::printers::build },
+    PageDef { section: "Devices", id: "asus", title: "ASUS", icon: "computer-symbolic", build: pages::asus::build },
     PageDef { section: "Desktop", id: "theme", title: "Appearance", icon: "preferences-desktop-appearance-symbolic", build: pages::theme::build },
     PageDef { section: "Desktop", id: "bar", title: "Top Bar", icon: "view-continuous-symbolic", build: pages::bar::build },
     PageDef { section: "Desktop", id: "dock", title: "Dock", icon: "user-bookmarks-symbolic", build: pages::dock::build },
@@ -135,8 +136,12 @@ fn build_ui(app: &adw::Application, start_page: Option<&str>) {
     // Sidebar.
     let list = gtk::ListBox::new();
     list.add_css_class("navigation-sidebar");
+    let asus = pages::asus::is_asus();
     for def in PAGES {
-        list.append(&sidebar_row(def));
+        let row = sidebar_row(def);
+        // Hardware pages only show up on that hardware.
+        row.set_visible(def.id != "asus" || asus);
+        list.append(&row);
     }
     // Section titles above the first page of each group.
     list.set_header_func(|row, before| {

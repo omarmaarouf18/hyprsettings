@@ -61,6 +61,28 @@ pub fn launch(program: &str, args: &[&str]) -> Result<(), String> {
         .map_err(|e| format!("{program}: {e}"))
 }
 
+/// Opens a terminal window running `script` (for things that ask for a password), then waits
+/// for Enter so the output can be read.
+pub fn run_in_terminal(title: &str, script: &str) -> Result<(), String> {
+    let script = format!("{script}; echo; read -rp 'Done. Press Enter to close… '");
+    let title_eq = format!("--title={title}");
+    let terms: Vec<(&str, Vec<&str>)> = vec![
+        ("kitty", vec!["--title", title, "--", "bash", "-lc"]),
+        ("foot", vec![title_eq.as_str(), "bash", "-lc"]),
+        ("ghostty", vec!["-e", "bash", "-lc"]),
+        ("alacritty", vec!["--title", title, "-e", "bash", "-lc"]),
+        ("wezterm", vec!["start", "--", "bash", "-lc"]),
+        ("ptyxis", vec!["--new-window", "--", "bash", "-lc"]),
+        ("gnome-terminal", vec!["--", "bash", "-lc"]),
+        ("konsole", vec!["-e", "bash", "-lc"]),
+        ("xterm", vec!["-e", "bash", "-lc"]),
+    ];
+    let (term, args) = terms.iter().find(|(t, _)| exists(t)).ok_or("no terminal app found")?;
+    let mut all: Vec<&str> = args.clone();
+    all.push(&script);
+    launch(term, &all)
+}
+
 pub fn exists(program: &str) -> bool {
     std::env::var_os("PATH")
         .map(|paths| std::env::split_paths(&paths).any(|dir| dir.join(program).is_file()))

@@ -217,6 +217,20 @@ pub struct Shortcuts {
     pub custom: Vec<CustomShortcut>,
 }
 
+/// ASUS laptops.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AsusCfg {
+    /// Bind the fan, lighting, keyboard light and ROG keys.
+    pub keys: bool,
+}
+
+impl Default for AsusCfg {
+    fn default() -> Self {
+        Self { keys: true }
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Settings {
     #[serde(default)]
@@ -233,6 +247,8 @@ pub struct Settings {
     pub startup: Vec<StartupApp>,
     #[serde(default)]
     pub shortcuts: Shortcuts,
+    #[serde(default)]
+    pub asus: AsusCfg,
     /// Set once the pointer settings were read from the running compositor.
     #[serde(default)]
     pub pointer_detected: bool,

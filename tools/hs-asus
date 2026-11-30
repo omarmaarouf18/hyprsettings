@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+# hs-asus: ASUS laptop controls used by HyprSettings and the ASUS keys.
+#
+#   hs-asus profile-next           next performance mode (Fn+F5)
+#   hs-asus kbd up|down|off|low|med|high
+#   hs-asus aura-next              next keyboard lighting effect (Fn+F4)
+#   hs-asus status                 key=value lines for the settings app
+#   hs-asus install                install asusctl, supergfxctl and ROG Control Center
+#
+# asusctl changed its command line between versions (asusctl -k high, then
+# asusctl leds set high...), so every action tries the newer form first.
+
+set -u
+
+quiet() { "$@" >/dev/null 2>&1; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# One OSD bubble that replaces itself instead of stacking up.
+osd() {
+  local title="$1" body="$2" icon="$3" idfile="${XDG_RUNTIME_DIR:-/tmp}/hs-asus.osd"
+  have notify-send || return 0
+  local id
+  id=$(cat "$idfile" 2>/dev/null)
+  local args=(-a "ASUS" -i "$icon" -t 1600 -p)
+  [[ -n "$id" ]] && args+=(-r "$id")
+  id=$(notify-send "${args[@]}" "$title" "$body" 2>/dev/null) && echo "$id" >"$idfile"
+}
+
+kbd_device() {
+  local d
+  for d in /sys/class/leds/*kbd_backlight*; do
+    [[ -e "$d/brightness" ]] && { basename "$d"; return 0; }
+  done
+  return 1
+}
+
+kbd_level() { # prints 0..max and max
+  local dev
+  dev=$(kbd_device) || return 1
+  echo "$(cat "/sys/class/leds/$dev/brightness") $(cat "/sys/class/leds/$dev/max_brightness")"
+}
+
+kbd_name() {
+  case "$1" in 0) echo "Off" ;; 1) echo "Low" ;; 2) echo "Medium" ;; *) echo "High" ;; esac
+}
+
+kbd() {
+  local want="$1" dev
+  case "$want" in
+    up | down)
+      if dev=$(kbd_device) && have brightnessctl; then
+        quiet brightnessctl -d "$dev" set "$([[ $want == up ]] && echo +1 || echo 1-)"
+      elif have asusctl; then
+        if [[ $want == up ]]; then
+          quiet asusctl leds next || quiet asusctl -n
+        else
+          quiet asusctl leds prev || quiet asusctl -p
+        fi
+      fi
+      ;;
+    off | low | med | high)
+      if have asusctl; then
+        quiet asusctl leds set "$want" || quiet asusctl -k "$want"
+      elif dev=$(kbd_device) && have brightnessctl; then
+        local n
+        case "$want" in off) n=0 ;; low) n=1 ;; med) n=2 ;; high) n=3 ;; esac
+        quiet brightnessctl -d "$dev" set "$n"
+      fi
+      ;;
+    *) echo "hs-asus kbd: up, down, off, low, med or high" >&2; return 2 ;;
+  esac
+  local level max
+  if read -r level max < <(kbd_level); then
+    osd "Keyboard light" "$(kbd_name "$level")" "keyboard-brightness-symbolic"
+  fi
+}
+
+profile_get() {
+  local out
+  if have powerprofilesctl && out=$(powerprofilesctl get 2>/dev/null); then
+    echo "$out"
+  elif have asusctl; then
+    out=$(asusctl profile get 2>/dev/null || asusctl profile -p 2>/dev/null)
+    echo "$out" | grep -oiE 'quiet|balanced|performance|lowpower' | head -1 | tr '[:upper:]' '[:lower:]'
+  fi
+}
+
+profile_label() {
+  case "$1" in
+    quiet | power-saver | lowpower) echo "Quiet — saves battery" ;;
+    balanced) echo "Balanced" ;;
+    performance) echo "Performance — fans run faster" ;;
+    *) echo "$1" ;;
+  esac
+}
+
+profile_next() {
+  if have asusctl && { quiet asusctl profile next || quiet asusctl profile -n; }; then
+    :
+  elif have powerprofilesctl; then
+    local all cur next i
+    mapfile -t all < <(powerprofilesctl list 2>/dev/null | sed -n 's/^[* ] \([a-z-]*\):$/\1/p')
+    cur=$(powerprofilesctl get 2>/dev/null)
+    next="${all[0]:-}"
+    for i in "${!all[@]}"; do
+      [[ "${all[$i]}" == "$cur" ]] && next="${all[$(((i + 1) % ${#all[@]}))]}"
+    done
+    [[ -n "$next" ]] && quiet powerprofilesctl set "$next"
+  else
+    echo "hs-asus: no asusctl or powerprofilesctl" >&2
+    return 1
+  fi
+  sleep 0.2
+  osd "Performance mode" "$(profile_label "$(profile_get)")" "power-profile-balanced-symbolic"
+}
+
+aura_next() {
+  have asusctl || { echo "hs-asus: asusctl is not installed" >&2; return 1; }
+  quiet asusctl aura effect --next-mode || quiet asusctl aura --next-mode \
+    || quiet asusctl aura -n || quiet asusctl led-mode -n
+  osd "Keyboard lighting" "Next effect" "keyboard-brightness-symbolic"
+}
+
+status() {
+  local vendor level max
+  vendor=$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)
+  echo "asus=$([[ $vendor == *ASUS* ]] && echo yes || echo no)"
+  echo "model=$(cat /sys/class/dmi/id/product_name 2>/dev/null)"
+  echo "asusctl=$(have asusctl && echo yes || echo no)"
+  echo "supergfxctl=$(have supergfxctl && echo yes || echo no)"
+  echo "gui=$(have rog-control-center && echo yes || echo no)"
+  echo "daemon=$(systemctl is-active asusd 2>/dev/null || echo inactive)"
+  echo "profile=$(profile_get)"
+  if read -r level max < <(kbd_level); then
+    echo "kbd=$level"
+    echo "kbd_max=$max"
+  fi
+}
+
+install_tools() {
+  local id like
+  id=$(. /etc/os-release && echo "${ID:-}")
+  like=$(. /etc/os-release && echo "${ID_LIKE:-}")
+  echo "Installing the ASUS tools (asusctl, supergfxctl, ROG Control Center)..."
+  case " $id $like " in
+    *" fedora "*)
+      sudo dnf install -y dnf-plugins-core >/dev/null 2>&1
+      sudo dnf copr enable -y lukenukem/asus-linux || return 1
+      sudo dnf install -y asusctl supergfxctl || return 1
+      sudo dnf install -y rog-control-center || sudo dnf install -y asusctl-rog-gui || true
+      ;;
+    *" arch "*)
+      if have paru; then
+        paru -S --needed asusctl supergfxctl rog-control-center || return 1
+      elif have yay; then
+        yay -S --needed asusctl supergfxctl rog-control-center || return 1
+      else
+        echo "Install them from the AUR (asusctl, supergfxctl, rog-control-center), or add the g14 repo:"
+        echo "  https://asus-linux.org/guides/arch-guide/"
+        return 1
+      fi
+      ;;
+    *" opensuse "* | *" suse "*)
+      sudo zypper --non-interactive addrepo -f \
+        "https://download.opensuse.org/repositories/home:/luke_nukem:/asus/openSUSE_Tumbleweed/" asus-linux || true
+      sudo zypper --non-interactive --gpg-auto-import-keys install asusctl supergfxctl rog-control-center || return 1
+      ;;
+    *)
+      echo "There are no packages for this distro. See https://asus-linux.org for how to build them."
+      return 1
+      ;;
+  esac
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now asusd.service 2>/dev/null || true
+  sudo systemctl enable --now supergfxd.service 2>/dev/null || true
+  echo "Done. Log out and back in once so everything picks it up."
+}
+
+case "${1:-}" in
+  profile-next) profile_next ;;
+  kbd) kbd "${2:-}" ;;
+  aura-next) aura_next ;;
+  status) status ;;
+  install) install_tools ;;
+  *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

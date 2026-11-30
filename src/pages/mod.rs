@@ -1,5 +1,6 @@
 pub mod about;
 pub mod appearance;
+pub mod asus;
 pub mod apps;
 pub mod bar;
 pub mod bluetooth;

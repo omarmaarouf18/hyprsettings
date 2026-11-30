@@ -322,6 +322,11 @@ pub fn render(settings: &Settings) -> String {
     out.push("-- Keyboard shortcuts".to_string());
     out.extend(shortcuts_lua(&settings.shortcuts));
     out.push(String::new());
+    if crate::pages::asus::is_asus() {
+        out.push("-- ASUS keys".to_string());
+        out.extend(crate::pages::asus::keys_lua(settings.asus.keys));
+        out.push(String::new());
+    }
     out.push("-- Startup applications".to_string());
     out.extend(startup_lua(&settings.startup));
     out.push(String::new());

@@ -121,21 +121,7 @@ fn run_update_in_terminal() -> Result<(), String> {
     if cmd::exists("flatpak") {
         script.push_str("; flatpak update -y");
     }
-    script.push_str("; echo; read -rp 'Done. Press Enter to close… '");
-    let terms: &[(&str, &[&str])] = &[
-        ("kitty", &["--title", "System update", "--", "bash", "-lc"]),
-        ("foot", &["--title=System update", "bash", "-lc"]),
-        ("ghostty", &["-e", "bash", "-lc"]),
-        ("alacritty", &["--title", "System update", "-e", "bash", "-lc"]),
-        ("wezterm", &["start", "--", "bash", "-lc"]),
-        ("gnome-terminal", &["--", "bash", "-lc"]),
-        ("konsole", &["-e", "bash", "-lc"]),
-        ("xterm", &["-e", "bash", "-lc"]),
-    ];
-    let (term, args) = terms.iter().find(|(t, _)| cmd::exists(t)).ok_or("no terminal app found")?;
-    let mut all: Vec<&str> = args.to_vec();
-    all.push(&script);
-    cmd::launch(term, &all)
+    cmd::run_in_terminal("System update", &script)
 }
 
 #[derive(Debug, Clone, PartialEq)]
