@@ -80,9 +80,25 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
             ctx.applied(lua::apply_keyboard(&ctx.settings.borrow()));
         });
     }
+    const COMPOSE: &[(&str, &str)] = &[
+        ("", "Off"),
+        ("compose:ralt", "Right Alt"),
+        ("compose:rctrl", "Right Ctrl"),
+        ("compose:menu", "Menu key"),
+        ("compose:caps", "Caps Lock"),
+    ];
+    let compose = super::combo("Compose key", "Type special characters: Compose, then e and ' gives é", COMPOSE, &k.compose);
+    {
+        let ctx = ctx.clone();
+        super::on_selected(&compose, move |i| {
+            ctx.settings.borrow_mut().keyboard.compose = COMPOSE[i].0.to_string();
+            ctx.applied(lua::apply_keyboard(&ctx.settings.borrow()));
+        });
+    }
     typing.add(&delay);
     typing.add(&rate);
     typing.add(&numlock);
+    typing.add(&compose);
     page.add(&typing);
 
     let more = super::group("Shortcuts", None);

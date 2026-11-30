@@ -158,6 +158,9 @@ pub struct Keyboard {
     pub repeat_rate: i64,
     #[serde(default)]
     pub numlock: bool,
+    /// Compose key as an xkb option ("compose:ralt"), empty for none.
+    #[serde(default)]
+    pub compose: String,
 }
 
 fn repeat_delay() -> i64 {
@@ -176,6 +179,7 @@ impl Default for Keyboard {
             repeat_delay: repeat_delay(),
             repeat_rate: repeat_rate(),
             numlock: false,
+            compose: String::new(),
         }
     }
 }
@@ -186,11 +190,13 @@ impl Default for Keyboard {
 pub struct Accessibility {
     pub cursor_size: i64,
     pub reduce_motion: bool,
+    /// Super+Alt+8 / Super+Alt+= / Super+Alt+- magnify around the pointer.
+    pub zoom_keys: bool,
 }
 
 impl Default for Accessibility {
     fn default() -> Self {
-        Self { cursor_size: 24, reduce_motion: false }
+        Self { cursor_size: 24, reduce_motion: false, zoom_keys: true }
     }
 }
 
@@ -364,6 +370,7 @@ fn detect() -> Settings {
         repeat_delay: hypr::get_int("input:repeat_delay").unwrap_or_else(repeat_delay),
         repeat_rate: hypr::get_int("input:repeat_rate").unwrap_or_else(repeat_rate),
         numlock: hypr::get_int("input:numlock_by_default").map(|v| v != 0).unwrap_or(false),
+        compose: String::new(),
     };
     Settings {
         monitors: hypr::monitors().iter().filter(|m| !m.disabled).map(monitor_from_live).collect(),

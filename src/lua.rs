@@ -67,7 +67,7 @@ pub fn keyboard_lua(k: &Keyboard) -> String {
     format!(
         "hl.config({{ input = {{ kb_layout = {}, kb_options = {}, repeat_delay = {}, repeat_rate = {}, numlock_by_default = {} }} }})",
         lua_str(k.layouts.trim()),
-        lua_str(&k.switch_option),
+        lua_str(&[k.switch_option.as_str(), k.compose.as_str()].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(",")),
         k.repeat_delay.clamp(100, 2000),
         k.repeat_rate.clamp(1, 100),
         k.numlock
@@ -84,6 +84,30 @@ pub fn accessibility_lua(a: &crate::store::Accessibility) -> Vec<String> {
     if a.reduce_motion {
         out.push("hl.config({ animations = { enabled = false } })".into());
     }
+    if a.zoom_keys {
+        // GNOME's zoom keys: magnify the screen around the pointer.
+        out.push(
+            r#"hs_zoom = hs_zoom or 1
+function hs_set_zoom(z)
+  hs_zoom = math.max(1, math.min(z, 6))
+  hl.config({ cursor = { zoom_factor = hs_zoom } })
+end"#
+                .to_string(),
+        );
+        for (keys, call) in [
+            ("SUPER + ALT + 8", "hs_set_zoom(hs_zoom > 1 and 1 or 2)"),
+            ("SUPER + ALT + equal", "hs_set_zoom(hs_zoom + 0.5)"),
+            ("SUPER + ALT + minus", "hs_set_zoom(hs_zoom - 0.5)"),
+        ] {
+            out.push(unbind_lua(keys));
+            out.push(format!("hl.bind({}, function() {call} end)", lua_str(keys)));
+        }
+    }
+    // Screen reader on/off (Orca), like GNOME.
+    out.push(unbind_lua("SUPER + ALT + S"));
+    out.push(
+        "hl.bind(\"SUPER + ALT + S\", hl.dsp.exec_cmd(\"pgrep -x orca >/dev/null && pkill -x orca || (command -v orca >/dev/null && orca --replace)\"))".into(),
+    );
     out
 }
 

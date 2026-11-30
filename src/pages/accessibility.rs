@@ -73,6 +73,58 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     }
     seeing.add(&scrollbars);
 
+    let a11y = "org.gnome.desktop.a11y.interface";
+    let contrast = adw::SwitchRow::new();
+    contrast.set_title("High contrast");
+    contrast.set_subtitle("Stronger borders and colors in apps");
+    contrast.set_active(cmd::run_str("gsettings", &["get", a11y, "high-contrast"]).map(|s| s.trim() == "true").unwrap_or(false));
+    {
+        let ctx = ctx.clone();
+        contrast.connect_active_notify(move |row| {
+            let ctx = ctx.clone();
+            cmd::spawn("gsettings", &["set", a11y, "high-contrast", if row.is_active() { "true" } else { "false" }], move |r| {
+                if let Err(e) = r {
+                    ctx.toast(&format!("Could not change it: {e}"));
+                }
+            });
+        });
+    }
+    seeing.add(&contrast);
+
+    let zoom = adw::SwitchRow::new();
+    zoom.set_title("Zoom keys");
+    zoom.set_subtitle("Super+Alt+8 zooms in and out around the pointer; Super+Alt+= and Super+Alt+- change how much");
+    zoom.set_active(ctx.settings.borrow().accessibility.zoom_keys);
+    {
+        let ctx = ctx.clone();
+        zoom.connect_active_notify(move |row| {
+            ctx.settings.borrow_mut().accessibility.zoom_keys = row.is_active();
+            for line in crate::lua::accessibility_lua(&ctx.settings.borrow().accessibility) {
+                let _ = hypr::eval(&line);
+            }
+            (ctx.dirty)();
+        });
+    }
+    seeing.add(&zoom);
+
+    let reader = group("Screen reader", Some("Reads apps aloud (Orca). Super+Alt+S turns it on and off. The bar and menus aren't read yet."));
+    if cmd::exists("orca") {
+        let (row, toggle) = super::button_row("Orca", "", "Turn On / Off");
+        toggle.connect_clicked(|_| {
+            let _ = cmd::launch("sh", &["-c", "pgrep -x orca >/dev/null && pkill -x orca || orca --replace"]);
+        });
+        reader.add(&row);
+    } else {
+        let (row, install) = super::button_row("Orca isn't installed", "", "Install");
+        let ctx2 = ctx.clone();
+        install.connect_clicked(move |_| {
+            if let Err(e) = cmd::run_in_terminal("Screen reader", "sudo dnf install -y orca") {
+                ctx2.toast(&format!("Could not open a terminal: {e}"));
+            }
+        });
+        reader.add(&row);
+    }
+
     let motion = group("Motion", None);
     let reduce = adw::SwitchRow::new();
     reduce.set_title("Reduce motion");
@@ -93,7 +145,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     }
     motion.add(&reduce);
 
-    page_with(&[&seeing, &motion])
+    page_with(&[&seeing, &motion, &reader])
 }
 
 #[cfg(test)]
