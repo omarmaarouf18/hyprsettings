@@ -91,9 +91,9 @@ fn gather() -> State {
 
 fn profile_label(p: &str) -> &str {
     match p {
-        "power-saver" => "Power saver — longer battery life",
+        "power-saver" => "Power Saver",
         "balanced" => "Balanced",
-        "performance" => "Performance — faster, louder fans",
+        "performance" => "Performance",
         other => other,
     }
 }
@@ -111,10 +111,10 @@ fn gpu_label(m: &str) -> String {
 
 fn gpu_help(m: &str) -> &'static str {
     match m {
-        "Integrated" => "Laptop graphics only — longest battery life",
-        "Hybrid" => "NVIDIA wakes up only when an app needs it",
-        "AsusMuxDgpu" => "Everything on NVIDIA — fastest, uses more power",
-        "Vfio" => "NVIDIA is reserved for virtual machines",
+        "Integrated" => "Integrated graphics only",
+        "Hybrid" => "Discrete GPU on demand",
+        "AsusMuxDgpu" => "Discrete GPU only",
+        "Vfio" => "Discrete GPU reserved for VMs",
         _ => "",
     }
 }
@@ -153,9 +153,9 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, s: &State) -> Vec<adw::Prefer
             bat.add(&row);
             if b.limit.is_some() || cmd::exists("asusctl") {
                 let current = b.limit.unwrap_or(100);
-                let options = [("60", "Up to 60%"), ("80", "Up to 80% — keeps the battery healthy"), ("100", "Full (100%)")];
+                let options = [("60", "60%"), ("80", "80%"), ("100", "100%")];
                 let closest = [60u32, 80, 100].into_iter().min_by_key(|o| o.abs_diff(current)).unwrap_or(100);
-                let limit = combo("Charge limit", "Stop charging early when you're mostly plugged in", &options, &closest.to_string());
+                let limit = combo("Charge Limit", "", &options, &closest.to_string());
                 let (ctx, path) = (ctx.clone(), b.limit_path.clone());
                 on_selected(&limit, move |i| {
                     let value = [60u32, 80, 100][i];
@@ -168,16 +168,16 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, s: &State) -> Vec<adw::Prefer
                 bat.add(&limit);
             }
         }
-        None => bat.add(&status_row("No battery", "This computer runs on mains power")),
+        None => bat.add(&status_row("No battery", "")),
     }
     if ctx.shell.available() {
-        bat.add(&shell_int(ctx, "Low battery warning at (%)", "", &["battery", "warning_threshold"], 0, 50, 5, 15));
+        bat.add(&shell_int(ctx, "Low Battery Warning (%)", "", &["battery", "warning_threshold"], 0, 50, 5, 15));
     }
     groups.push(bat);
 
-    let mode = group("Power mode", None);
+    let mode = group("Power Mode", None);
     if s.profiles.is_empty() {
-        mode.add(&status_row("Power modes aren't available", "Install them with: sudo dnf install tuned-ppd"));
+        mode.add(&status_row("Power Modes Unavailable", "Requires power-profiles-daemon or tuned-ppd"));
     } else {
         let labels: Vec<(&str, &str)> = s.profiles.iter().map(|p| (p.as_str(), profile_label(p))).collect();
         let row = combo("Mode", "", &labels, &s.profile);
@@ -201,10 +201,10 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, s: &State) -> Vec<adw::Prefer
     groups.push(mode);
 
     if !s.gpu_modes.is_empty() {
-        let gpu = group("Graphics", Some("Which GPU runs the desktop and apps."));
+        let gpu = group("Graphics", None);
         let labels: Vec<String> = s.gpu_modes.iter().map(|m| gpu_label(m)).collect();
         let opts: Vec<(&str, &str)> = s.gpu_modes.iter().zip(&labels).map(|(m, l)| (m.as_str(), l.as_str())).collect();
-        let row = combo("GPU mode", gpu_help(&s.gpu_mode), &opts, &s.gpu_mode);
+        let row = combo("GPU Mode", gpu_help(&s.gpu_mode), &opts, &s.gpu_mode);
         if !s.gpu_pending.is_empty() && !s.gpu_pending.eq_ignore_ascii_case("none") {
             row.set_subtitle(&format!("Waiting for you to log out: {}", s.gpu_pending));
         }
@@ -219,7 +219,7 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, s: &State) -> Vec<adw::Prefer
             }
             let dialog = adw::AlertDialog::new(
                 Some("Change the GPU mode?"),
-                Some("Save your work first. You'll need to log out, or restart for the NVIDIA-only mode."),
+                Some("Save your work first. The change applies after logging out, or after a restart for NVIDIA only."),
             );
             dialog.add_response("cancel", "Cancel");
             dialog.add_response("ok", "Change");

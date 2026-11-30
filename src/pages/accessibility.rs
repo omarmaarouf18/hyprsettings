@@ -7,7 +7,7 @@ use crate::{cmd, hypr};
 use adw::prelude::*;
 
 const IFACE: &str = "org.gnome.desktop.interface";
-const TEXT_SIZES: &[(&str, &str)] = &[("1.0", "Default"), ("1.1", "Larger (110%)"), ("1.25", "Large (125%)"), ("1.5", "Largest (150%)")];
+const TEXT_SIZES: &[(&str, &str)] = &[("1.0", "Default"), ("1.1", "110%"), ("1.25", "125%"), ("1.5", "150%")];
 const CURSOR_SIZES: &[(&str, &str)] = &[("24", "Default"), ("32", "Medium"), ("48", "Large"), ("64", "Larger"), ("96", "Largest")];
 
 fn gget(key: &str) -> String {
@@ -40,7 +40,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     let seeing = group("Seeing", None);
 
     let text_now = gget("text-scaling-factor").parse::<f64>().unwrap_or(1.0);
-    let text = combo("Text size", "Apps", TEXT_SIZES, closest(TEXT_SIZES, text_now));
+    let text = combo("Text Size", "Apps", TEXT_SIZES, closest(TEXT_SIZES, text_now));
     {
         let ctx = ctx.clone();
         on_selected(&text, move |i| gset(&ctx, "text-scaling-factor", TEXT_SIZES[i].0));
@@ -48,7 +48,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     seeing.add(&text);
 
     let cursor_now = ctx.settings.borrow().accessibility.cursor_size as f64;
-    let cursor = combo("Pointer size", "", CURSOR_SIZES, closest(CURSOR_SIZES, cursor_now));
+    let cursor = combo("Cursor Size", "", CURSOR_SIZES, closest(CURSOR_SIZES, cursor_now));
     {
         let ctx = ctx.clone();
         on_selected(&cursor, move |i| {
@@ -65,7 +65,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     seeing.add(&cursor);
 
     let scrollbars = adw::SwitchRow::new();
-    scrollbars.set_title("Always show scroll bars");
+    scrollbars.set_title("Always Show Scroll Bars");
     scrollbars.set_active(gget("overlay-scrolling") == "false");
     {
         let ctx = ctx.clone();
@@ -75,8 +75,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
 
     let a11y = "org.gnome.desktop.a11y.interface";
     let contrast = adw::SwitchRow::new();
-    contrast.set_title("High contrast");
-    contrast.set_subtitle("Stronger borders and colors in apps");
+    contrast.set_title("High Contrast");
     contrast.set_active(cmd::run_str("gsettings", &["get", a11y, "high-contrast"]).map(|s| s.trim() == "true").unwrap_or(false));
     {
         let ctx = ctx.clone();
@@ -92,8 +91,8 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     seeing.add(&contrast);
 
     let zoom = adw::SwitchRow::new();
-    zoom.set_title("Zoom keys");
-    zoom.set_subtitle("Super+Alt+8 zooms in and out around the pointer; Super+Alt+= and Super+Alt+- change how much");
+    zoom.set_title("Zoom");
+    zoom.set_subtitle("Super+Alt+8 toggle, Super+Alt+= and Super+Alt+- adjust");
     zoom.set_active(ctx.settings.borrow().accessibility.zoom_keys);
     {
         let ctx = ctx.clone();
@@ -107,7 +106,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     }
     seeing.add(&zoom);
 
-    let reader = group("Screen reader", Some("Reads apps aloud (Orca). Super+Alt+S turns it on and off. The bar and menus aren't read yet."));
+    let reader = group("Screen reader", Some("Super+Alt+S"));
     if cmd::exists("orca") {
         let (row, toggle) = super::button_row("Orca", "", "Turn On / Off");
         toggle.connect_clicked(|_| {
@@ -115,7 +114,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
         });
         reader.add(&row);
     } else {
-        let (row, install) = super::button_row("Orca isn't installed", "", "Install");
+        let (row, install) = super::button_row("Orca Not Installed", "", "Install");
         let ctx2 = ctx.clone();
         install.connect_clicked(move |_| {
             if let Err(e) = cmd::run_in_terminal("Screen reader", "sudo dnf install -y orca") {
@@ -127,8 +126,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
 
     let motion = group("Motion", None);
     let reduce = adw::SwitchRow::new();
-    reduce.set_title("Reduce motion");
-    reduce.set_subtitle("No window, menu and app animations");
+    reduce.set_title("Reduce Motion");
     reduce.set_active(ctx.settings.borrow().accessibility.reduce_motion);
     {
         let ctx = ctx.clone();

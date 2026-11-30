@@ -161,7 +161,7 @@ fn doctor_path() -> Option<std::path::PathBuf> {
 }
 
 fn health_group(ctx: &Ctx) -> adw::PreferencesGroup {
-    let g = group("System health", Some("Checks Hyprland, the desktop shell, login, sound, network, drivers and services."));
+    let g = group("System Health", None);
     let run = text_button("Check Now");
     g.set_header_suffix(Some(&run));
     let summary = status_row("Not checked yet", "Takes a few seconds");
@@ -171,8 +171,8 @@ fn health_group(ctx: &Ctx) -> adw::PreferencesGroup {
     let g2 = g.clone();
     run.connect_clicked(move |b| {
         let Some(path) = doctor_path() else {
-            summary.set_title("Health check not installed");
-            summary.set_subtitle("Run ./install.sh from the hyprsettings folder again");
+            summary.set_title("Health Check Unavailable");
+            summary.set_subtitle("Reinstall HyprSettings");
             return;
         };
         b.set_sensitive(false);
@@ -189,7 +189,7 @@ fn health_group(ctx: &Ctx) -> adw::PreferencesGroup {
             let bad: Vec<&Check> = checks.iter().filter(|c| c.status != "ok").collect();
             let fails = bad.iter().filter(|c| c.status == "fail").count();
             summary.set_title(&if bad.is_empty() {
-                format!("Everything looks good — {} checks passed", checks.len())
+                format!("{} checks passed", checks.len())
             } else {
                 format!("{} broken, {} to improve", fails, bad.len() - fails)
             });
@@ -220,7 +220,7 @@ fn health_group(ctx: &Ctx) -> adw::PreferencesGroup {
                         ctx.shell.set(&["shell", "polkit_agent"], true);
                         ctx.shell.flush();
                         btn.set_sensitive(false);
-                        row_c.set_subtitle("Turned on. Password prompts now come from the desktop shell.");
+                        row_c.set_subtitle("Polkit agent enabled");
                     });
                     row.add_suffix(&fix);
                 } else if !c.fix.is_empty() && !c.fix.contains(" → ") && !c.fix.starts_with("Open ") && !c.fix.starts_with("Install ") && !c.fix.starts_with("Run ") && !c.fix.starts_with("Delete ") && !c.fix.starts_with("Comment ") {
@@ -229,7 +229,7 @@ fn health_group(ctx: &Ctx) -> adw::PreferencesGroup {
                     let ctx = ctx.clone();
                     copy.connect_clicked(move |btn| {
                         btn.clipboard().set_text(&fix);
-                        ctx.toast("Copied — paste it in a terminal");
+                        ctx.toast("Copied");
                     });
                     row.add_suffix(&copy);
                 }
@@ -243,15 +243,15 @@ fn health_group(ctx: &Ctx) -> adw::PreferencesGroup {
 
 /// Things the desktop shell does in the background that not everyone needs.
 fn services_group(ctx: &Ctx) -> adw::PreferencesGroup {
-    let g = group("Background services", Some("Turn off what you don't use: less network traffic, memory and battery."));
+    let g = group("Background Services", None);
     if !ctx.shell.available() {
         return g;
     }
-    g.add(&super::shell_switch(ctx, "Weather", "Checks the weather every 30 minutes", &["weather", "enabled"], true));
-    g.add(&super::shell_switch(ctx, "Find my location from my IP", "Used for weather, night light and automatic dark mode", &["location", "auto_locate"], false));
+    g.add(&super::shell_switch(ctx, "Weather", "", &["weather", "enabled"], true));
+    g.add(&super::shell_switch(ctx, "Automatic Location", "", &["location", "auto_locate"], false));
     let updates = super::combo(
         "Plugin updates",
-        "Only runs when a plugin is enabled",
+        "",
         &[("all", "All plugins"), ("official", "Official plugins only"), ("none", "Never")],
         &ctx.shell.string(&["plugins", "auto_update"], "all"),
     );
@@ -260,17 +260,17 @@ fn services_group(ctx: &Ctx) -> adw::PreferencesGroup {
         super::on_selected(&updates, move |i| shell.set(&["plugins", "auto_update"], ["all", "official", "none"][i]));
     }
     g.add(&updates);
-    g.add(&super::shell_switch(ctx, "Screen time tracking", "Records how long you use each app", &["shell", "screen_time_enabled"], false));
-    g.add(&super::shell_switch(ctx, "Desktop widgets", "Clock and other widgets on the wallpaper", &["desktop_widgets", "enabled"], false));
-    g.add(&super::shell_switch(ctx, "Welcome wizard", "The first-run setup screen", &["shell", "setup_wizard_enabled"], true));
+    g.add(&super::shell_switch(ctx, "Screen time tracking", "", &["shell", "screen_time_enabled"], false));
+    g.add(&super::shell_switch(ctx, "Desktop widgets", "", &["desktop_widgets", "enabled"], false));
+    g.add(&super::shell_switch(ctx, "Welcome wizard", "", &["shell", "setup_wizard_enabled"], true));
     g
 }
 
 /// Firmware (BIOS, SSD, dock, keyboard…) from the vendor through fwupd / LVFS.
 fn firmware_group(ctx: &Ctx) -> adw::PreferencesGroup {
-    let g = group("Firmware", Some("BIOS and device updates from the manufacturer. They can fix sleep, battery and hardware bugs."));
+    let g = group("Firmware", None);
     if !cmd::exists("fwupdmgr") {
-        let (row, install) = button_row("Firmware updates aren't set up", "fwupd", "Install");
+        let (row, install) = button_row("Firmware Updates Unavailable", "fwupd", "Install");
         let ctx = ctx.clone();
         install.connect_clicked(move |_| {
             if let Err(e) = cmd::run_in_terminal("Firmware", "sudo dnf install -y fwupd") {
@@ -280,7 +280,7 @@ fn firmware_group(ctx: &Ctx) -> adw::PreferencesGroup {
         g.add(&row);
         return g;
     }
-    let (row, check) = button_row("Firmware updates", "Not checked yet", "Check");
+    let (row, check) = button_row("Firmware Updates", "Not checked yet", "Check");
     {
         let (ctx, row) = (ctx.clone(), row.clone());
         check.connect_clicked(move |b| {
@@ -298,7 +298,7 @@ fn firmware_group(ctx: &Ctx) -> adw::PreferencesGroup {
                         Ok(0) | Err(_) => row.set_subtitle("Everything is up to date"),
                         Ok(n) => {
                             row.set_subtitle(&format!("{n} update(s) available"));
-                            ctx.toast("Firmware updates found: press Update");
+                            ctx.toast("Firmware updates available");
                         }
                     }
                 },
@@ -306,7 +306,7 @@ fn firmware_group(ctx: &Ctx) -> adw::PreferencesGroup {
         });
     }
     g.add(&row);
-    let (row, update) = button_row("Install firmware updates", "Runs in a terminal; some need a restart, keep the charger plugged in", "Update");
+    let (row, update) = button_row("Install Updates", "Keep the charger connected", "Update");
     {
         let ctx = ctx.clone();
         update.connect_clicked(move |_| {
@@ -327,14 +327,14 @@ fn info_row(title: &str, value: &str) -> adw::ActionRow {
 }
 
 fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, i: &Info) -> Vec<adw::PreferencesGroup> {
-    let device = group("This computer", None);
-    let (name_row, rename) = button_row("Device name", &i.hostname, "Rename…");
+    let device = group("Device", None);
+    let (name_row, rename) = button_row("Device Name", &i.hostname, "Rename…");
     name_row.add_css_class("property");
     {
         let (ctx, refresh, current) = (ctx.clone(), refresh.clone(), i.hostname.clone());
         rename.connect_clicked(move |b| {
             let (ctx, refresh) = (ctx.clone(), refresh.clone());
-            ask_text(b, "Rename this computer", "Shown to other devices on the network and over Bluetooth", &current, "Rename", move |name| {
+            ask_text(b, "Rename this computer", "", &current, "Rename", move |name| {
                 let (ctx, refresh) = (ctx.clone(), refresh.clone());
                 cmd::spawn("hostnamectl", &["set-hostname", &name], move |r| {
                     if let Err(e) = r {
@@ -359,8 +359,8 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, i: &Info) -> Vec<adw::Prefere
     software.add(&info_row("Hyprland", if i.hyprland.is_empty() { "—" } else { &i.hyprland }));
     software.add(&info_row("Noctalia", if i.noctalia.is_empty() { "—" } else { &i.noctalia }));
 
-    let updates = group("Updates", Some("Updates run in a terminal so you can type your password. Hyprland is checked after updating and rolled back if it breaks."));
-    let status = status_row("Check for updates", "Looks for system and Flatpak updates");
+    let updates = group("Updates", None);
+    let status = status_row("Check for Updates", "");
     let check = text_button("Check");
     status.add_suffix(&check);
     {
@@ -388,7 +388,7 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, i: &Info) -> Vec<adw::Prefere
         });
     }
     updates.add(&status);
-    let (run_row, run) = button_row("Update now", "Installs everything safely", "Update");
+    let (run_row, run) = button_row("Update", "", "Update");
     run.add_css_class("suggested-action");
     {
         let ctx = ctx.clone();
@@ -401,7 +401,7 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, i: &Info) -> Vec<adw::Prefere
     updates.add(&run_row);
 
     let advanced = group("Advanced", None);
-    let (row, open) = button_row("Advanced shell settings", "Noctalia's own window, for rarely used options (templates, plugins, hooks)", "Open");
+    let (row, open) = button_row("Advanced Shell Settings", "Templates, plugins and hooks", "Open");
     {
         let ctx = ctx.clone();
         open.connect_clicked(move |_| {
@@ -416,8 +416,7 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, i: &Info) -> Vec<adw::Prefere
     }
     advanced.add(&row);
     let unified = adw::SwitchRow::new();
-    unified.set_title("Use this app for all settings");
-    unified.set_subtitle("Settings buttons in the bar, control center and launcher open this app");
+    unified.set_title("Default Settings App");
     unified.set_active(ctx.shell.string(&["shell", "settings_command"], "").contains("hyprsettings"));
     {
         let shell = ctx.shell.clone();
@@ -426,7 +425,7 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, i: &Info) -> Vec<adw::Prefere
         });
     }
     advanced.add(&unified);
-    let (row, reload) = button_row("Reload Hyprland", "Re-reads hyprland.lua and the settings saved here", "Reload");
+    let (row, reload) = button_row("Reload Hyprland", "", "Reload");
     {
         let ctx = ctx.clone();
         reload.connect_clicked(move |_| match hypr::reload() {

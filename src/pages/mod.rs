@@ -179,7 +179,7 @@ pub fn shell_missing(ctx: &Ctx) -> Option<adw::PreferencesPage> {
     }
     let page = adw::PreferencesPage::new();
     let g = group("Desktop shell unavailable", Some(&ctx.shell.error()));
-    let row = status_row("Noctalia provides the bar, dock and lock screen", "Start it, then reopen Settings");
+    let row = status_row("", "");
     g.add(&row);
     page.add(&g);
     Some(page)

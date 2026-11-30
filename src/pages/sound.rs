@@ -237,10 +237,10 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     let last: Rc<RefCell<Option<State>>> = Rc::new(RefCell::new(None));
 
     // Shell sounds stay in place; device groups are rebuilt above them.
-    let sounds = group("System sounds", None);
+    let sounds = group("System Sounds", None);
     if ctx.shell.available() {
-        sounds.add(&shell_switch(ctx, "Sound when changing volume", "", &["audio", "enable_volume_sounds"], false));
-        sounds.add(&shell_switch(ctx, "Allow volume above 100%", "Can distort the sound", &["audio", "enable_overdrive"], false));
+        sounds.add(&shell_switch(ctx, "Volume Feedback", "", &["audio", "enable_volume_sounds"], false));
+        sounds.add(&shell_switch(ctx, "Over-Amplification", "Can distort the sound", &["audio", "enable_overdrive"], false));
     }
 
     let refresh: super::Slot = Rc::new(RefCell::new(None));
@@ -256,7 +256,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
                 match result {
                     Err(e) => {
                         let g = group("Sound", None);
-                        let hint = if cmd::exists("pactl") { e } else { "Install it with: sudo dnf install pulseaudio-utils".into() };
+                        let hint = if cmd::exists("pactl") { e } else { "Requires pulseaudio-utils".into() };
                         g.add(&status_row("Can't reach the sound system", &hint));
                         dynamic.replace(vec![g]);
                         *last.borrow_mut() = None;
@@ -270,7 +270,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
                                 device_group(&ctx, &r, "Output", "audio-speakers-symbolic", &state.sinks, &state.default_sink, "sink", max),
                                 device_group(&ctx, &r, "Input", "audio-input-microphone-symbolic", &state.sources, &state.default_source, "source", max),
                             ];
-                            let apps = group("Apps", Some("Volume of each app that is playing sound."));
+                            let apps = group("Apps", None);
                             if state.streams.is_empty() {
                                 apps.add(&status_row("No apps are playing sound", ""));
                             }

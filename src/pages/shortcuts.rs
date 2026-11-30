@@ -37,7 +37,7 @@ fn entries(ctx: &Ctx, live: &[LiveBind], source: &[SrcBind]) -> Vec<Entry> {
         let label = if b.has_description && !b.description.is_empty() {
             b.description.clone()
         } else {
-            found.map(|f| f.label.clone()).unwrap_or_else(|| "Set in your Hyprland config".into())
+            found.map(|f| f.label.clone()).unwrap_or_else(|| "".into())
         };
         // Loop-made shortcuts ("Focus workspace N"): fill in the number from the key.
         let label = match b.key.parse::<u32>() {
@@ -58,7 +58,7 @@ fn entries(ctx: &Ctx, live: &[LiveBind], source: &[SrcBind]) -> Vec<Entry> {
             let found = source.iter().find(|s| s.matches(d));
             out.push(Entry {
                 keys: d.clone(),
-                label: found.map(|f| f.label.clone()).unwrap_or_else(|| "Set in your Hyprland config".into()),
+                label: found.map(|f| f.label.clone()).unwrap_or_else(|| "".into()),
                 action: found.filter(|f| f.portable).map(|f| f.action.clone()),
                 mouse: d.to_ascii_lowercase().contains("mouse"),
             });
@@ -97,7 +97,7 @@ fn keys_label(keys: &str) -> gtk::Widget {
 
 /// Asks for a new key combination; `done` gets e.g. "SUPER + SHIFT + B".
 fn capture_keys<F: Fn(String) + 'static>(parent: &impl IsA<gtk::Widget>, heading: &str, taken: Taken, done: F) {
-    let dialog = adw::AlertDialog::new(Some(heading), Some("Press the new key combination. Esc cancels."));
+    let dialog = adw::AlertDialog::new(Some(heading), Some("Press the new shortcut, or Esc to cancel"));
     let shown = gtk::Label::new(Some("…"));
     shown.add_css_class("title-2");
     shown.set_margin_top(12);
@@ -157,7 +157,7 @@ fn capture_keys<F: Fn(String) + 'static>(parent: &impl IsA<gtk::Widget>, heading
             }
             let standalone = key.starts_with('F') && key[1..].parse::<u32>().is_ok() || key.starts_with("XF86") || key == "Print";
             if mods.is_empty() && !standalone {
-                warn.set_text("Add Super, Ctrl or Alt so normal typing isn't affected.");
+                warn.set_text("Use Super, Ctrl or Alt");
                 return gtk::glib::Propagation::Stop;
             }
             let mut parts: Vec<String> = mods.iter().map(|m| m.to_string()).collect();
@@ -195,10 +195,10 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     search_group.add(&search);
     page.add(&search_group);
 
-    let custom = group("Added here", Some("Press Save to keep changes."));
+    let custom = group("Added here", None);
     let add = text_button("Add Shortcut…");
     custom.set_header_suffix(Some(&add));
-    let mine = group("Shortcuts", Some("Switch one off to free its keys, or press the pencil to change them."));
+    let mine = group("Shortcuts", None);
     page.add(&custom);
     page.add(&mine);
 
@@ -234,7 +234,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
 
             let list = ctx.settings.borrow().shortcuts.custom.clone();
             if list.is_empty() {
-                let r = status_row("No shortcuts added yet", "Add one to open an app or run a command");
+                let r = status_row("No shortcuts added yet", "");
                 push(&custom, r.upcast(), String::new());
             }
             for (i, c) in list.iter().enumerate() {
@@ -299,7 +299,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
                             ctx.settings.borrow_mut().shortcuts.disabled.retain(|k| normalize(k) != n);
                             ctx.reload_on_save.set(true);
                             (ctx.dirty)();
-                            ctx.toast("Comes back when you press Save");
+                            ctx.toast("");
                         } else {
                             ctx.settings.borrow_mut().shortcuts.disabled.push(keys.clone());
                             apply(&ctx, &lua::unbind_lua(&keys));
@@ -361,7 +361,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
                     }
                     "command" => {
                         let then_keys = then_keys.clone();
-                        ask_text(&anchor, "Command to run", "For example: firefox --private-window", "", "Next", move |command| {
+                        ask_text(&anchor, "Command to run", "Command", "", "Next", move |command| {
                             then_keys(format!("Run {command}"), command)
                         });
                     }

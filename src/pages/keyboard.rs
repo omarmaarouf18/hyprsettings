@@ -14,8 +14,8 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     let k = ctx.settings.borrow().keyboard.clone();
 
     let group = adw::PreferencesGroup::new();
-    group.set_title("Input sources");
-    group.set_description(Some("Layout codes separated by commas, for example us,ara or us,ara,fr"));
+    group.set_title("Input Sources");
+    group.set_description(Some("Comma-separated, e.g. us,ara"));
 
     let layouts = adw::EntryRow::new();
     layouts.set_title("Layouts");
@@ -35,7 +35,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     }
 
     let switch = adw::ComboRow::new();
-    switch.set_title("Switch layouts with");
+    switch.set_title("Switch Layouts With");
     let labels: Vec<&str> = SWITCH_OPTIONS.iter().map(|(label, _)| *label).collect();
     switch.set_model(Some(&gtk::StringList::new(&labels)));
     let current = SWITCH_OPTIONS.iter().position(|(_, v)| *v == k.switch_option).unwrap_or(0);
@@ -54,7 +54,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     page.add(&group);
 
     let typing = super::group("Typing", None);
-    let delay = spin_row("Repeat delay (ms)", "How long a key is held before it repeats", 150.0, 1500.0, 50.0, 0, k.repeat_delay as f64);
+    let delay = spin_row("Repeat Delay (ms)", "", 150.0, 1500.0, 50.0, 0, k.repeat_delay as f64);
     {
         let ctx = ctx.clone();
         on_value(&delay, move |v| {
@@ -62,7 +62,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
             ctx.applied(lua::apply_keyboard(&ctx.settings.borrow()));
         });
     }
-    let rate = spin_row("Repeat speed", "Characters per second while a key is held", 5.0, 80.0, 1.0, 0, k.repeat_rate as f64);
+    let rate = spin_row("Repeat Rate", "", 5.0, 80.0, 1.0, 0, k.repeat_rate as f64);
     {
         let ctx = ctx.clone();
         on_value(&rate, move |v| {
@@ -71,7 +71,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
         });
     }
     let numlock = adw::SwitchRow::new();
-    numlock.set_title("Num Lock on at login");
+    numlock.set_title("Num Lock on Startup");
     numlock.set_active(k.numlock);
     {
         let ctx = ctx.clone();
@@ -87,7 +87,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
         ("compose:menu", "Menu key"),
         ("compose:caps", "Caps Lock"),
     ];
-    let compose = super::combo("Compose key", "Type special characters: Compose, then e and ' gives é", COMPOSE, &k.compose);
+    let compose = super::combo("Compose Key", "", COMPOSE, &k.compose);
     {
         let ctx = ctx.clone();
         super::on_selected(&compose, move |i| {
@@ -102,7 +102,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     page.add(&typing);
 
     let more = super::group("Shortcuts", None);
-    let (row, open) = button_row("Keyboard shortcuts", "See and change what every key combination does", "Open");
+    let (row, open) = button_row("View and Customize Shortcuts", "", "Open");
     open.set_action_name(Some("win.show-page"));
     open.set_action_target_value(Some(&"shortcuts".to_variant()));
     more.add(&row);

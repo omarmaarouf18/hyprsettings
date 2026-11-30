@@ -81,14 +81,14 @@ fn render(ctx: &Ctx, dynp: &Rc<Dynamic>, st: State) -> Vec<adw::PreferencesGroup
     }
     let printers = group(
         "Printers",
-        if st.printers.is_empty() { Some("No printers yet. Network printers usually show up on their own.") } else { None },
+        if st.printers.is_empty() { Some("No printers") } else { None },
     );
     let add = text_button("Add printer…");
     {
         let ctx = ctx.clone();
         add.connect_clicked(move |_| {
             if !cmd::exists("system-config-printer") {
-                ctx.toast("Install it first: sudo dnf install system-config-printer");
+                ctx.toast("Requires system-config-printer");
                 return;
             }
             if let Err(e) = cmd::launch("system-config-printer", &[]) {

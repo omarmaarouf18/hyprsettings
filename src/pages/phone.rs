@@ -16,9 +16,9 @@ fn autostart_path() -> std::path::PathBuf {
 }
 
 pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
-    let g = group("Phone", Some("Notifications, files, clipboard and media controls from your phone. On the phone, install KDE Connect and be on the same Wi-Fi."));
+    let g = group("Phone", Some("Requires KDE Connect on the phone, on the same network."));
     if !installed() {
-        let (row, install) = button_row("Phone link isn't installed", "Valent, from Flathub", "Install");
+        let (row, install) = button_row("Phone Link Not Installed", "", "Install");
         install.add_css_class("suggested-action");
         let ctx2 = ctx.clone();
         install.connect_clicked(move |_| {
@@ -30,7 +30,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
         g.add(&row);
         return page_with(&[&g]);
     }
-    let (row, open) = button_row("Phones", "Pair, send files, find your phone", "Open");
+    let (row, open) = button_row("Phones", "", "Open");
     {
         let ctx = ctx.clone();
         open.connect_clicked(move |_| {
@@ -42,8 +42,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     }
     g.add(&row);
     let start = adw::SwitchRow::new();
-    start.set_title("Start with the desktop");
-    start.set_subtitle("Keeps the phone connected in the background");
+    start.set_title("Run in Background");
     start.set_active(autostart_path().exists());
     {
         let ctx = ctx.clone();
@@ -62,6 +61,6 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
         });
     }
     g.add(&start);
-    g.add(&status_row("Firewall", "KDE Connect uses ports 1714–1764; Fedora's default firewall lets them through"));
+    g.add(&status_row("Firewall", "TCP/UDP 1714–1764"));
     page_with(&[&g])
 }

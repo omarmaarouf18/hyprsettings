@@ -29,12 +29,12 @@ pub fn parse_status(text: &str) -> HashMap<String, String> {
 /// AURA (Fn+F4) is KEY_PROG4 (XF86Launch4), and the fan key (Fn+F5) is KEY_FN_F5, which has no
 /// keysym, so it's bound by keycode (evdev 470 + 8).
 pub const KEYS: &[(&str, &str, &str)] = &[
-    ("code:478", "Fan key (Fn+F5): next performance mode", "profile-next"),
-    ("XF86Launch4", "Lighting key (Fn+F4): next keyboard effect", "aura-next"),
-    ("XF86KbdBrightnessUp", "Keyboard light up", "kbd up"),
-    ("XF86KbdBrightnessDown", "Keyboard light down", "kbd down"),
-    ("XF86Launch3", "Armoury Crate key: open ROG Control Center", "open"),
-    ("XF86Launch1", "ROG key (older models): open ROG Control Center", "open"),
+    ("code:478", "Fn+F5 — Next performance mode", "profile-next"),
+    ("XF86Launch4", "Fn+F4 — Next lighting effect", "aura-next"),
+    ("XF86KbdBrightnessUp", "Backlight up", "kbd up"),
+    ("XF86KbdBrightnessDown", "Backlight down", "kbd down"),
+    ("XF86Launch3", "Armoury Crate — ROG Control Center", "open"),
+    ("XF86Launch1", "ROG key — ROG Control Center", "open"),
 ];
 
 /// Lua for the ASUS keys (empty when switched off).
@@ -60,8 +60,8 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, s: &HashMap<String, String>) 
     let head = group(s.get("model").map(String::as_str).unwrap_or("ASUS laptop"), None);
     if !yes("asusctl") {
         let (row, button) = button_row(
-            "ASUS tools aren't installed",
-            "asusctl adds keyboard lighting, fan curves and more. Installing asks for your password.",
+            "ASUS Tools Not Installed",
+            "asusctl, supergfxctl and ROG Control Center",
             "Install",
         );
         button.add_css_class("suggested-action");
@@ -73,15 +73,15 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, s: &HashMap<String, String>) 
         });
         head.add(&row);
     } else if s.get("daemon").map(String::as_str) != Some("active") {
-        head.add(&status_row("The ASUS service isn't running", "Start it with: sudo systemctl enable --now asusd"));
+        head.add(&status_row("ASUS Service Not Running", "sudo systemctl enable --now asusd"));
     }
     let (power_row, power_button) =
-        button_row("Performance, battery and graphics", "Power mode, charge limit and GPU mode", "Open");
+        button_row("Power", "", "Open");
     power_button.set_action_name(Some("win.show-page"));
     power_button.set_action_target_value(Some(&"power".to_variant()));
     head.add(&power_row);
     if yes("gui") {
-        let (row, button) = button_row("ROG Control Center", "Fan curves, lighting colors and everything else", "Open");
+        let (row, button) = button_row("ROG Control Center", "", "Open");
         let ctx2 = ctx.clone();
         button.connect_clicked(move |_| {
             if let Err(e) = cmd::launch("rog-control-center", &[]) {
@@ -92,11 +92,11 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, s: &HashMap<String, String>) 
     }
     groups.push(head);
 
-    let light = group("Keyboard light", None);
+    let light = group("Keyboard Backlight", None);
     if let Some(level) = s.get("kbd").and_then(|v| v.parse::<usize>().ok()) {
         let options = [("off", "Off"), ("low", "Low"), ("med", "Medium"), ("high", "High")];
         let current = options[level.min(3)].0;
-        let row = combo("Brightness", "Fn+F2 and Fn+F3 change it too", &options, current);
+        let row = combo("Brightness", "", &options, current);
         let (ctx2, refresh2) = (ctx.clone(), refresh.clone());
         on_selected(&row, move |i| {
             let (ctx2, refresh2) = (ctx2.clone(), refresh2.clone());
@@ -109,10 +109,10 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, s: &HashMap<String, String>) 
         });
         light.add(&row);
     } else {
-        light.add(&status_row("No keyboard light found", ""));
+        light.add(&status_row("No keyboard backlight", ""));
     }
     if yes("asusctl") {
-        let (row, button) = button_row("Lighting effect", "Cycle through the effects your keyboard supports", "Next");
+        let (row, button) = button_row("Lighting Effect", "", "Next");
         let ctx2 = ctx.clone();
         button.connect_clicked(move |_| {
             let ctx2 = ctx2.clone();
@@ -126,10 +126,9 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, s: &HashMap<String, String>) 
     }
     groups.push(light);
 
-    let keys = group("ASUS keys", Some("What the special keys on this laptop do."));
+    let keys = group("ASUS Keys", None);
     let on = adw::SwitchRow::new();
-    on.set_title("Use the ASUS keys");
-    on.set_subtitle("Fan, lighting and keyboard light keys, and the ROG key");
+    on.set_title("Enable ASUS Keys");
     on.set_active(ctx.settings.borrow().asus.keys);
     {
         let ctx = ctx.clone();

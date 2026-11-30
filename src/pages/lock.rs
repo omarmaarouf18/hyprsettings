@@ -18,7 +18,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
         return page;
     }
 
-    let idle = group("When I'm away", Some("Counted from the last time you used the mouse or keyboard. Videos and calls keep the screen awake."));
+    let idle = group("Idle", None);
     let mut names: Vec<String> = STANDARD.iter().map(|(n, _, _)| n.to_string()).collect();
     for n in ctx.shell.keys(&["idle", "behavior"]) {
         if !names.contains(&n) {
@@ -71,11 +71,11 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     }
     idle.add(&fade_switch(ctx));
 
-    let lock = group("Lock screen", None);
-    lock.add(&shell_switch(ctx, "Lock before suspending", "", &["lockscreen", "lock_before_suspend"], true));
-    lock.add(&shell_switch(ctx, "Blurred desktop behind the lock screen", "Off shows the wallpaper", &["lockscreen", "blurred_desktop"], false));
-    lock.add(&shell_switch(ctx, "Pause notifications while locked", "", &["lockscreen", "dnd"], false));
-    lock.add(&shell_switch(ctx, "Unlock with fingerprint", "When a reader is set up", &["lockscreen", "fingerprint"], false));
+    let lock = group("Lock Screen", None);
+    lock.add(&shell_switch(ctx, "Lock on Suspend", "", &["lockscreen", "lock_before_suspend"], true));
+    lock.add(&shell_switch(ctx, "Blur Background", "Off shows the wallpaper", &["lockscreen", "blurred_desktop"], false));
+    lock.add(&shell_switch(ctx, "Hide Notifications When Locked", "", &["lockscreen", "dnd"], false));
+    lock.add(&shell_switch(ctx, "Fingerprint Unlock", "When a reader is set up", &["lockscreen", "fingerprint"], false));
 
     let lock_now = super::text_button("Lock Now");
     lock.set_header_suffix(Some(&lock_now));
@@ -99,8 +99,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
 /// The fade is stored as seconds (0 = off); show it as a simple on/off switch.
 fn fade_switch(ctx: &Ctx) -> adw::SwitchRow {
     let row = adw::SwitchRow::new();
-    row.set_title("Dim the screen first");
-    row.set_subtitle("A short fade warns you before it happens");
+    row.set_title("Dim Before Blanking");
     row.set_active(ctx.shell.float(&["idle", "pre_action_fade_seconds"], 2.0) > 0.0);
     let shell = ctx.shell.clone();
     row.connect_active_notify(move |r| shell.set(&["idle", "pre_action_fade_seconds"], if r.is_active() { 2.0 } else { 0.0 }));

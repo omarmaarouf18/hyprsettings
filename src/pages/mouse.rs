@@ -29,8 +29,8 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
         row
     };
 
-    let general = group("General", Some("Changes apply right away. Press Save to keep them."));
-    let hand = combo("Primary button", "", &[("left", "Left"), ("right", "Right")], if p.left_handed { "right" } else { "left" });
+    let general = group("General", None);
+    let hand = combo("Primary Button", "", &[("left", "Left"), ("right", "Right")], if p.left_handed { "right" } else { "left" });
     {
         let ctx = ctx.clone();
         on_selected(&hand, move |i| {
@@ -42,7 +42,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     let focus = combo(
         "Focus windows",
         "",
-        &[("1", "When the pointer moves over them"), ("0", "When clicked")],
+        &[("1", ""), ("0", "When clicked")],
         &p.follow_mouse.clamp(0, 1).to_string(),
     );
     {
@@ -55,11 +55,11 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     general.add(&focus);
 
     let mouse = group("Mouse", None);
-    mouse.add(&spin(spin_row("Pointer speed", "-1 is slowest, 1 is fastest", -1.0, 1.0, 0.1, 1, p.sensitivity), |p, v| p.sensitivity = v));
+    mouse.add(&spin(spin_row("Pointer Speed", "-1 is slowest, 1 is fastest", -1.0, 1.0, 0.1, 1, p.sensitivity), |p, v| p.sensitivity = v));
     let accel = combo(
         "Acceleration",
         "",
-        &[("adaptive", "On — faster moves go further"), ("flat", "Off — same speed always (good for games)")],
+        &[("adaptive", "Adaptive"), ("flat", "Flat")],
         &p.accel_profile,
     );
     {
@@ -70,16 +70,16 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
         });
     }
     mouse.add(&accel);
-    mouse.add(&switch("Natural scrolling", "Content moves with the wheel, like a phone", p.mouse_natural_scroll, |p, v| p.mouse_natural_scroll = v));
-    mouse.add(&spin(spin_row("Scroll speed", "", 0.2, 3.0, 0.1, 1, p.mouse_scroll_factor), |p, v| p.mouse_scroll_factor = v));
+    mouse.add(&switch("Natural scrolling", "", p.mouse_natural_scroll, |p, v| p.mouse_natural_scroll = v));
+    mouse.add(&spin(spin_row("Scroll Speed", "", 0.2, 3.0, 0.1, 1, p.mouse_scroll_factor), |p, v| p.mouse_scroll_factor = v));
 
     let pad = group("Touchpad", None);
     pad.add(&switch("Tap to click", "", p.tap_to_click, |p, v| p.tap_to_click = v));
-    pad.add(&switch("Tap and drag", "Tap twice and hold to drag", p.tap_and_drag, |p, v| p.tap_and_drag = v));
+    pad.add(&switch("Tap and drag", "", p.tap_and_drag, |p, v| p.tap_and_drag = v));
     pad.add(&switch("Natural scrolling", "", p.touchpad_natural_scroll, |p, v| p.touchpad_natural_scroll = v));
-    pad.add(&switch("Two-finger click for right click", "Off uses the bottom-right corner", p.clickfinger, |p, v| p.clickfinger = v));
+    pad.add(&switch("", "Off uses the bottom-right corner", p.clickfinger, |p, v| p.clickfinger = v));
     pad.add(&switch("Disable while typing", "", p.disable_while_typing, |p, v| p.disable_while_typing = v));
-    pad.add(&spin(spin_row("Scroll speed", "", 0.2, 3.0, 0.1, 1, p.touchpad_scroll_factor), |p, v| p.touchpad_scroll_factor = v));
+    pad.add(&spin(spin_row("Scroll Speed", "", 0.2, 3.0, 0.1, 1, p.touchpad_scroll_factor), |p, v| p.touchpad_scroll_factor = v));
 
     page_with(&[&general, &mouse, &pad])
 }

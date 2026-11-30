@@ -46,16 +46,16 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     }
 
     let group = adw::PreferencesGroup::new();
-    group.set_title("Workspaces per screen");
+    group.set_title("Workspaces per Display");
     group.set_description(Some(
         "Each screen gets its own numbers, left to right, so scrolling and Super+number move in order.",
     ));
 
     let enabled = adw::SwitchRow::new();
-    enabled.set_title("Give each screen its own workspaces");
+    enabled.set_title("Separate Workspaces per Display");
     enabled.set_active(w.per_monitor_enabled);
 
-    let count = spin_row("Workspaces per screen", "", 1.0, 10.0, 1.0, 0, w.per_monitor as f64);
+    let count = spin_row("Workspaces per Display", "", 1.0, 10.0, 1.0, 0, w.per_monitor as f64);
     count.set_sensitive(w.per_monitor_enabled);
 
     let layout = adw::ActionRow::new();
@@ -90,18 +90,18 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
 
     // GNOME's "workspaces on the main screen only".
     let fixed = adw::PreferencesGroup::new();
-    fixed.set_title("Like GNOME");
+    fixed.set_title("Behavior");
     let monitors = ctx.settings.borrow().monitors.clone();
 
     let dynamic = adw::SwitchRow::new();
-    dynamic.set_title("Add workspaces as you need them");
+    dynamic.set_title("Dynamic Workspaces");
     dynamic.set_subtitle("1 and 2 are always there; 3 appears once 2 has windows, 4 once 3 has windows, and so on");
     dynamic.set_active(w.dynamic);
     dynamic.set_sensitive(w.per_monitor_enabled);
 
     let primary_only = adw::SwitchRow::new();
-    primary_only.set_title("Workspaces on the main screen only");
-    primary_only.set_subtitle("Other screens keep one workspace that never switches — for chat, music or a reference window");
+    primary_only.set_title("Workspaces on Primary Display Only");
+    primary_only.set_subtitle("Other displays keep a single workspace");
     primary_only.set_active(w.primary_only);
     primary_only.set_sensitive(w.per_monitor_enabled && monitors.len() > 1);
 
@@ -111,7 +111,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
         .collect();
     let options: Vec<(&str, &str)> = monitors.iter().zip(&labels).map(|(m, l)| (m.name.as_str(), l.as_str())).collect();
     let current_main = lua::primary_screen(&ctx.settings.borrow()).unwrap_or_default();
-    let main = super::combo("Main screen", "", &options, &current_main);
+    let main = super::combo("Primary Display", "", &options, &current_main);
     main.set_sensitive(w.primary_only && monitors.len() > 1);
 
     let refresh_layout = {
@@ -162,11 +162,11 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     page.add(&fixed);
 
     let hint = adw::PreferencesGroup::new();
-    hint.set_title("Moving between workspaces");
+    hint.set_title("Navigation");
     for (keys, action) in [
         ("Super + Ctrl + ← / →", "Previous / next workspace"),
         ("Super + Ctrl + Shift + ← / →", "Take the window with you"),
-        ("Three-finger swipe", "Switch workspaces on the touchpad"),
+        ("Three-finger swipe", ""),
         ("Scroll on the bar numbers", "Step through workspaces"),
     ] {
         let row = adw::ActionRow::new();

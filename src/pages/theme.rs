@@ -5,7 +5,7 @@ use gtk::{gdk, gio, glib};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-const MODES: &[(&str, &str)] = &[("dark", "Dark"), ("light", "Light"), ("auto", "Automatic (sunset to sunrise)")];
+const MODES: &[(&str, &str)] = &[("dark", "Dark"), ("light", "Light"), ("auto", "Sunset to Sunrise")];
 const SOURCES: &[(&str, &str)] = &[("wallpaper", "From the wallpaper"), ("builtin", "Ready-made theme")];
 const SCHEMES: &[(&str, &str)] = &[
     ("m3-content", "Content — rich colors"),
@@ -30,7 +30,7 @@ const PALETTES: &[(&str, &str)] = &[
     ("Ayu", "Ayu"),
     ("Eldritch", "Eldritch"),
 ];
-const PANELS: &[(&str, &str)] = &[("glass", "Glass — see-through with blur"), ("soft", "Soft — slightly see-through"), ("solid", "Solid")];
+const PANELS: &[(&str, &str)] = &[("glass", "Glass"), ("soft", "Translucent"), ("solid", "Solid")];
 const IMAGE_EXT: &[&str] = &["jpg", "jpeg", "png", "webp"];
 const MAX_THUMBS: usize = 60;
 
@@ -40,10 +40,10 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     }
 
     // ── Style ──
-    let style = group("Style", Some("Colors apply to the bar, dock, apps and the login screen."));
+    let style = group("Style", None);
     style.add(&shell_combo(ctx, "Mode", "", &["theme", "mode"], MODES, "dark"));
     let source = shell_combo(ctx, "Colors", "", &["theme", "source"], SOURCES, "wallpaper");
-    let scheme = shell_combo(ctx, "Color style", "How colors are picked from the wallpaper", &["theme", "wallpaper_scheme"], SCHEMES, "m3-content");
+    let scheme = shell_combo(ctx, "Color Style", "", &["theme", "wallpaper_scheme"], SCHEMES, "m3-content");
     let palette = shell_combo(ctx, "Theme", "", &["theme", "builtin"], PALETTES, "Noctalia");
     let sync = |src: &str, scheme: &adw::ComboRow, palette: &adw::ComboRow| {
         scheme.set_visible(src == "wallpaper");
@@ -57,10 +57,10 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     style.add(&source);
     style.add(&scheme);
     style.add(&palette);
-    style.add(&shell_switch(ctx, "Pure black in dark mode", "Saves power on OLED screens", &["theme", "pure_black_dark"], false));
+    style.add(&shell_switch(ctx, "Pure Black", "", &["theme", "pure_black_dark"], false));
 
     // ── Glass ──
-    let glass = group("Glass", Some("How see-through the bar, dock, menus and pop-ups are. Blur keeps text readable."));
+    let glass = group("Glass", None);
     let panels = shell_combo(ctx, "Menus and panels", "Control center, launcher, calendar", &["shell", "panel", "transparency_mode"], PANELS, "solid");
     glass.add(&panels);
     let bar_name = ctx.shell.bar_name();
@@ -71,7 +71,6 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     glass.add(&dock_op);
     glass.add(&notif_op);
     let preset = text_button("Apply Clear Glass");
-    preset.set_tooltip_text(Some("Light, see-through surfaces with blur and soft colors"));
     glass.set_header_suffix(Some(&preset));
     {
         let ctx = ctx.clone();
@@ -97,7 +96,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
                 s.appearance.blur_vibrancy = 0.12;
             }
             ctx.applied(crate::lua::apply_appearance(&ctx.settings.borrow()));
-            ctx.toast("Clear glass applied. Press Save to keep the window blur settings.");
+            ctx.toast("Clear glass applied");
         });
     }
 
@@ -185,7 +184,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     }
 
     let folder_row = adw::ActionRow::new();
-    folder_row.set_title("Wallpaper folder");
+    folder_row.set_title("Wallpaper Folder");
     folder_row.set_subtitle(&folder.to_string_lossy());
     let change = text_button("Change…");
     folder_row.add_suffix(&change);
@@ -193,7 +192,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
         let ctx = ctx.clone();
         let row = folder_row.clone();
         change.connect_clicked(move |button| {
-            let dialog = gtk::FileDialog::builder().title("Wallpaper folder").modal(true).build();
+            let dialog = gtk::FileDialog::builder().title("Wallpaper Folder").modal(true).build();
             let window = button.root().and_downcast::<gtk::Window>();
             let (ctx, row) = (ctx.clone(), row.clone());
             dialog.select_folder(window.as_ref(), gio::Cancellable::NONE, move |res| {
@@ -201,14 +200,14 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
                     let text = path.to_string_lossy().to_string();
                     ctx.shell.set(&["wallpaper", "directory"], text.as_str());
                     row.set_subtitle(&text);
-                    ctx.toast("Folder changed. Reopen this page to see its images.");
+                    ctx.toast("Folder changed");
                 }
             });
         });
     }
-    let rotate = shell_switch(ctx, "Change wallpaper automatically", "Picks the next image from the folder", &["wallpaper", "automation", "enabled"], false);
+    let rotate = shell_switch(ctx, "Rotate Wallpaper", "", &["wallpaper", "automation", "enabled"], false);
     let every = adw::SpinRow::with_range(1.0, 1440.0, 5.0);
-    every.set_title("Every (minutes)");
+    every.set_title("Interval (minutes)");
     let secs = ctx.shell.int(&["wallpaper", "automation", "interval_seconds"], 1800);
     every.set_value((secs as f64 / 60.0).round().max(1.0));
     {
@@ -229,9 +228,9 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
 
     // ── Interface ──
     let ui = group("Interface", None);
-    ui.add(&shell_float(ctx, "Corner roundness", "1.0 is the default", &["shell", "corner_radius_scale"], 0.0, 2.0, 0.1, 1, 1.0));
+    ui.add(&shell_float(ctx, "Corner Radius", "1.0 is the default", &["shell", "corner_radius_scale"], 0.0, 2.0, 0.1, 1, 1.0));
     let anim = shell_switch(ctx, "Animations", "", &["shell", "animation", "enabled"], true);
-    let speed = shell_float(ctx, "Animation speed", "Higher is faster", &["shell", "animation", "speed"], 0.25, 3.0, 0.25, 2, 1.0);
+    let speed = shell_float(ctx, "Animation Speed", "Higher is faster", &["shell", "animation", "speed"], 0.25, 3.0, 0.25, 2, 1.0);
     speed.set_sensitive(anim.is_active());
     {
         let speed = speed.clone();
@@ -241,9 +240,9 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     ui.add(&speed);
 
     // ── Night light ──
-    let night = group("Night Light", Some("Warmer colors in the evening are easier on the eyes."));
-    night.add(&shell_switch(ctx, "Night light", "Follows sunset and sunrise for your location", &["nightlight", "enabled"], false));
-    night.add(&shell_switch(ctx, "Keep it on all the time", "", &["nightlight", "force"], false));
+    let night = group("Night Light", None);
+    night.add(&shell_switch(ctx, "Night Light", "", &["nightlight", "enabled"], false));
+    night.add(&shell_switch(ctx, "Always On", "", &["nightlight", "force"], false));
     let temp = ctx.shell.int(&["nightlight", "temperature_night"], 4000);
     let warmth = combo(
         "Warmth",
@@ -268,7 +267,7 @@ fn set_wallpaper(ctx: &Ctx, path: &Path) {
     let path_s = path.to_string_lossy().to_string();
     let ctx = ctx.clone();
     noctalia::msg_async(&["wallpaper-set", &path_s], move |res| match res {
-        Ok(_) => ctx.toast("Wallpaper changed — colors update in a moment"),
+        Ok(_) => ctx.toast("Wallpaper changed"),
         Err(e) => ctx.toast(&format!("Could not set wallpaper: {e}")),
     });
 }

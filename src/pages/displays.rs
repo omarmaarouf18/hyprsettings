@@ -11,7 +11,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 const ROTATIONS: &[&str] = &["Normal", "90°", "180°", "270°"];
-const VRR: &[(&str, &str)] = &[("-1", "Automatic"), ("0", "Off"), ("1", "On"), ("2", "Only in fullscreen (games, video)")];
+const VRR: &[(&str, &str)] = &[("-1", "Automatic"), ("0", "Off"), ("1", "On"), ("2", "Fullscreen Only")];
 
 /// After a change that can leave you without a picture: keep it, or it goes back by itself.
 fn confirm_or_revert(ctx: &Ctx, parent: &impl IsA<gtk::Widget>, before: Vec<crate::store::MonitorCfg>, on_revert: Rc<dyn Fn()>) {
@@ -242,7 +242,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     // --- Arrangement canvas ---
     let arrange = adw::PreferencesGroup::new();
     arrange.set_title("Arrangement");
-    arrange.set_description(Some("Drag a screen to where it sits on your desk. It snaps to the nearest edge."));
+    arrange.set_description(None);
 
     let area = gtk::DrawingArea::new();
     area.set_content_height(260);
@@ -317,7 +317,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     // --- Join / mirror / one screen (Super+P cycles these too) ---
     let modes = display_mode::modes(&ctx.settings.borrow().monitors);
     if !modes.is_empty() {
-        let mode_group = group("Multiple displays", Some("Super+P switches between these."));
+        let mode_group = group("Multiple Displays", Some("Super+P"));
         let labels: Vec<String> = modes.iter().map(display_mode::label).collect();
         let keys: Vec<String> = modes.iter().map(Mode::key).collect();
         let options: Vec<(&str, &str)> = keys.iter().zip(&labels).map(|(k, l)| (k.as_str(), l.as_str())).collect();
@@ -387,7 +387,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
             .unwrap_or(0);
         resolution.set_selected(selected as u32);
 
-        let scale = spin_row("Scale", "Bigger text and controls", 0.5, 3.0, 0.05, 2, m.scale);
+        let scale = spin_row("Scale", "", 0.5, 3.0, 0.05, 2, m.scale);
         let rotation = adw::ComboRow::new();
         rotation.set_title("Rotation");
         rotation.set_model(Some(&gtk::StringList::new(ROTATIONS)));
@@ -431,7 +431,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
             });
         }
 
-        let vrr = combo("Variable refresh rate", "Smoother games on screens that support it", VRR, &m.vrr.to_string());
+        let vrr = combo("Variable Refresh Rate", "", VRR, &m.vrr.to_string());
         {
             let ctx = ctx.clone();
             on_selected(&vrr, move |i| {
@@ -451,8 +451,8 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
         let external = super::group("Brightness", None);
         external.add(&shell_switch(
             ctx,
-            "Control external screens' brightness",
-            "Over the screen's cable (DDC/CI). Their sliders show up in the Displays tile of the top-right menu.",
+            "External Display Brightness",
+            "Adjust from the Displays tile",
             &["brightness", "enable_ddcutil"],
             false,
         ));
@@ -462,7 +462,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     if count == 0 {
         let empty = adw::PreferencesGroup::new();
         empty.set_title("No screens found");
-        empty.set_description(Some("Run this app inside a Hyprland session."));
+        empty.set_description(None);
         page.add(&empty);
     }
     page

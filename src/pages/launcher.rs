@@ -9,21 +9,21 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     }
     let l = |key: &'static str| ["shell", "launcher", key];
 
-    let layout = group("App launcher", Some("Opens with Super + Space or the grid button on the dock."));
-    layout.add(&shell_switch(ctx, "Show apps as a grid", "Off shows a list", &l("app_grid"), true));
+    let layout = group("App launcher", None);
+    layout.add(&shell_switch(ctx, "Grid View", "Off shows a list", &l("app_grid"), true));
     layout.add(&shell_switch(ctx, "Category tabs", "", &l("categories"), false));
-    layout.add(&shell_switch(ctx, "Hide apps that are pinned to the dock", "Avoids showing the same app twice", &l("hide_dock_pinned"), false));
-    layout.add(&shell_switch(ctx, "Hide system tools", "Printer setup, network editors, mixers and terminal-only programs stay out of the grid; search still finds them. Right-click any app for Hide or Show.", &l("hide_system_tools"), true));
-    layout.add(&shell_switch(ctx, "Arrange apps by hand", "Drag apps and folders anywhere in the grid. Your order stays; use doesn't reshuffle it.", &l("arrange_freely"), false));
-    layout.add(&shell_switch(ctx, "Open apps with a double click", "One click only selects, so a stray click doesn't launch anything. Enter still opens.", &l("double_click_to_open"), false));
-    layout.add(&shell_switch(ctx, "Full screen, like GNOME", "Covers the screen over the blurred desktop; click outside the apps to close", &l("overview"), false));
-    layout.add(&shell_switch(ctx, "Big icons", "A roomier grid like GNOME's app overview", &l("large_icons"), false));
+    layout.add(&shell_switch(ctx, "Hide Dock Apps", "", &l("hide_dock_pinned"), false));
+    layout.add(&shell_switch(ctx, "Hide System Tools", "Settings tools and terminal programs stay searchable", &l("hide_system_tools"), true));
+    layout.add(&shell_switch(ctx, "Custom Order", "Keep your own order instead of sorting", &l("arrange_freely"), false));
+    layout.add(&shell_switch(ctx, "Double-Click to Open", "", &l("double_click_to_open"), false));
+    layout.add(&shell_switch(ctx, "Full Screen", "", &l("overview"), false));
+    layout.add(&shell_switch(ctx, "Large Icons", "", &l("large_icons"), false));
     layout.add(&shell_int(ctx, "Width", "", &l("width"), 560, 1100, 10, 760));
 
     let order = group("Results", None);
-    order.add(&shell_switch(ctx, "Most used apps first", "", &l("sort_by_usage"), true));
-    order.add(&shell_switch(ctx, "Remember what I open", "Needed for sorting by use", &l("track_usage"), true));
-    order.add(&shell_switch(ctx, "Show app actions", "Like New Window or New Private Window", &l("show_app_actions"), true));
+    order.add(&shell_switch(ctx, "Sort by Usage", "", &l("sort_by_usage"), true));
+    order.add(&shell_switch(ctx, "Track Usage", "Needed for sorting by use", &l("track_usage"), true));
+    order.add(&shell_switch(ctx, "App Actions", "", &l("show_app_actions"), true));
 
     let buttons = group("Buttons", None);
     buttons.add(&shell_switch(ctx, "Power button", "", &l("show_session_button"), false));
@@ -51,7 +51,7 @@ pub fn format_folder(name: &str, apps: &[String]) -> String {
 type Folders = Rc<RefCell<Vec<(String, Vec<String>)>>>;
 
 fn folders_group(ctx: &Ctx) -> adw::PreferencesGroup {
-    let g = group("Folders", Some("Group apps in the launcher grid. Right-click an app in the launcher to move it into a folder."));
+    let g = group("Folders", None);
     let add = text_button("New Folder…");
     g.set_header_suffix(Some(&add));
     let path = ["shell", "launcher", "folders"];
@@ -80,7 +80,7 @@ fn folders_group(ctx: &Ctx) -> adw::PreferencesGroup {
             }
             let list = folders.borrow().clone();
             if list.is_empty() {
-                let r = status_row("No folders yet", "Make one here, or right-click an app in the launcher → New Folder");
+                let r = status_row("No folders yet", "");
                 g.add(&r);
                 rows.borrow_mut().push(r.upcast());
             }
@@ -92,7 +92,7 @@ fn folders_group(ctx: &Ctx) -> adw::PreferencesGroup {
                 });
                 row.add_prefix(&gtk::Image::from_icon_name("folder-symbolic"));
                 let rename = icon_button("document-edit-symbolic", "Rename");
-                let remove = icon_button("user-trash-symbolic", "Delete folder (the apps stay installed)");
+                let remove = icon_button("user-trash-symbolic", "Delete Folder");
                 row.add_suffix(&rename);
                 row.add_suffix(&remove);
                 {
@@ -135,7 +135,7 @@ fn folders_group(ctx: &Ctx) -> adw::PreferencesGroup {
         let (folders, save, f) = (folders.clone(), save.clone(), f.clone());
         add.connect_clicked(move |b| {
             let (folders, save, f) = (folders.clone(), save.clone(), f.clone());
-            ask_text(b, "New folder", "Then right-click apps in the launcher → Move to this folder", "", "Create", move |name| {
+            ask_text(b, "New folder", "", "", "Create", move |name| {
                 let name = name.replace(':', " ");
                 if folders.borrow().iter().any(|(n, _)| *n == name) {
                     return;

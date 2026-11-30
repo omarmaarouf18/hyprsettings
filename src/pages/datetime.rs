@@ -143,14 +143,14 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, s: Result<State, String>) -> 
         Ok(s) => s,
         Err(e) => {
             let g = group("Date & Time", None);
-            g.add(&status_row("Can't read the system clock settings", &e));
+            g.add(&status_row("Clock settings unavailable", &e));
             return vec![g];
         }
     };
     let time = group("Date & Time", None);
     let auto = adw::SwitchRow::new();
-    auto.set_title("Set time automatically");
-    auto.set_subtitle(if s.synced { "Synced with the internet" } else { "Uses the internet to keep the clock right" });
+    auto.set_title("Automatic Date & Time");
+    auto.set_subtitle(if s.synced { "Synced with the internet" } else { "" });
     auto.set_active(s.ntp);
     {
         let (ctx, refresh) = (ctx.clone(), refresh.clone());
@@ -167,7 +167,7 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, s: Result<State, String>) -> 
     time.add(&auto);
 
     let now = gtk::glib::DateTime::now_local().ok().and_then(|d| d.format("%A %e %B %Y, %H:%M").ok()).map(|s| s.to_string()).unwrap_or_default();
-    let (tz_row, change) = button_row("Time zone", &format!("{} — {}", s.timezone.replace('_', " "), now.trim()), "Change…");
+    let (tz_row, change) = button_row("Time Zone", &format!("{} — {}", s.timezone.replace('_', " "), now.trim()), "Change…");
     {
         let (ctx, refresh) = (ctx.clone(), refresh.clone());
         change.connect_clicked(move |button| {
@@ -202,14 +202,14 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, s: Result<State, String>) -> 
             .map(|w| ctx.shell.string(&["widget", w, "format"], CLOCK_24))
             .unwrap_or_else(|| ctx.shell.string(&["shell", "time_format"], CLOCK_24));
         let current = if is_12h(&shown) { "12" } else { "24" };
-        let clock = combo("Clock format", "Bar, lock screen, control center and calendar", &[("24", "24-hour (14:30)"), ("12", "12-hour (2:30 PM)")], current);
+        let clock = combo("Time Format", "", &[("24", "24-hour (14:30)"), ("12", "12-hour (2:30 PM)")], current);
         let shell = ctx.shell.clone();
         on_selected(&clock, move |i| set_clock_format(&shell, i == 1));
         time.add(&clock);
     }
 
     let lang = group("Language", None);
-    let (lang_row, change) = button_row("System language", &locale_label(&s.locale), "Change…");
+    let (lang_row, change) = button_row("Language", &locale_label(&s.locale), "Change…");
     lang_row.set_subtitle(&format!("{} · applies after you log out", locale_label(&s.locale)));
     {
         let (ctx, refresh) = (ctx.clone(), refresh.clone());
@@ -227,7 +227,7 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, s: Result<State, String>) -> 
                     let (ctx, refresh) = (ctx.clone(), refresh.clone());
                     cmd::spawn("localectl", &["set-locale", &format!("LANG={code}")], move |r| {
                         match r {
-                            Ok(_) => ctx.toast("Language changed. Log out and back in to see it."),
+                            Ok(_) => ctx.toast("Language changes apply after logging out"),
                             Err(e) => ctx.toast(&format!("Could not change the language: {e}")),
                         }
                         refresh();
@@ -239,12 +239,12 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, s: Result<State, String>) -> 
     lang.add(&lang_row);
     if ctx.shell.available() {
         let current = ctx.shell.string(&["shell", "lang"], "");
-        let row = combo("Desktop shell language", "Bar, dock and lock screen", SHELL_LANGS, &current);
+        let row = combo("Shell Language", "Bar, dock and lock screen", SHELL_LANGS, &current);
         let shell = ctx.shell.clone();
         on_selected(&row, move |i| shell.set(&["shell", "lang"], SHELL_LANGS[i].0));
         lang.add(&row);
     }
-    let (kb, open) = button_row("Keyboard layouts", "Typing languages are set on the Keyboard page", "Open");
+    let (kb, open) = button_row("Input Sources", "", "Open");
     open.set_action_name(Some("win.show-page"));
     open.set_action_target_value(Some(&"keyboard".to_variant()));
     lang.add(&kb);

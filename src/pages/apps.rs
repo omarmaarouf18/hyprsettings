@@ -22,13 +22,13 @@ const KINDS: &[(&str, &str, &[&str])] = &[
 ];
 
 fn defaults_group(ctx: &Ctx, apps: &Rc<Vec<App>>) -> adw::PreferencesGroup {
-    let g = group("Default apps", Some("Which app opens links and files."));
+    let g = group("Default Apps", None);
     for (label, main, all) in KINDS {
         let choices: Vec<&App> = apps.iter().filter(|a| !a.hidden && a.mime.iter().any(|m| m == main)).collect();
         let row = adw::ComboRow::new();
         row.set_title(label);
         if choices.is_empty() {
-            row.set_subtitle("No installed app can open these");
+            row.set_subtitle("No compatible apps");
             row.set_sensitive(false);
             g.add(&row);
             continue;
@@ -119,7 +119,7 @@ pub fn icon_for(name: &str) -> gtk::Image {
 }
 
 fn startup_group(ctx: &Ctx, apps: &Rc<Vec<App>>) -> adw::PreferencesGroup {
-    let g = group("Startup apps", Some("Open automatically when you log in. Press Save to keep changes."));
+    let g = group("Startup Apps", None);
     let add = text_button("Add…");
     g.set_header_suffix(Some(&add));
 
@@ -133,7 +133,7 @@ fn startup_group(ctx: &Ctx, apps: &Rc<Vec<App>>) -> adw::PreferencesGroup {
             }
             let list = ctx.settings.borrow().startup.clone();
             if list.is_empty() {
-                let empty = status_row("Nothing starts automatically", "Use Add to pick an app");
+                let empty = status_row("No startup apps", "Use Add to pick an app");
                 g.add(&empty);
                 rows.borrow_mut().push(empty.upcast());
             }
@@ -218,7 +218,7 @@ fn startup_group(ctx: &Ctx, apps: &Rc<Vec<App>>) -> adw::PreferencesGroup {
 
 pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     let page = adw::PreferencesPage::new();
-    let loading = group("Default apps", None);
+    let loading = group("Default Apps", None);
     loading.add(&status_row("Looking for installed apps…", ""));
     page.add(&loading);
     let (ctx, page_c) = (ctx.clone(), page.clone());

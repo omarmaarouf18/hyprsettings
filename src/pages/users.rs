@@ -41,7 +41,7 @@ fn accounts_call(method: &str, value: &str) -> Result<String, String> {
 const AUTOLOGIN: &str = "/etc/sddm.conf.d/zz-autologin.conf";
 
 pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
-    let me = group("Your account", None);
+    let me = group("Account", None);
     let passwd = cmd::run_str("getent", &["passwd", &user()]).unwrap_or_default();
     let name = real_name(&passwd);
     let (name_row, rename) = button_row("Name", if name.is_empty() { "—" } else { &name }, "Change…");
@@ -50,7 +50,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
         let row = name_row.clone();
         rename.connect_clicked(move |b| {
             let (ctx, row) = (ctx.clone(), row.clone());
-            super::ask_text(b, "Your name", "Shown on the login and lock screens", &row.subtitle().unwrap_or_default(), "Change", move |text| {
+            super::ask_text(b, "Your name", "", &row.subtitle().unwrap_or_default(), "Change", move |text| {
                 let (ctx, row, text2) = (ctx.clone(), row.clone(), text.clone());
                 cmd::bg(move || accounts_call("SetRealName", &text2), move |r| match r {
                     Ok(_) => row.set_subtitle(&text),
@@ -61,7 +61,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     }
     me.add(&name_row);
 
-    let (pic_row, pick) = button_row("Picture", "Login screen, lock screen and the top-right menu", "Choose…");
+    let (pic_row, pick) = button_row("Picture", "", "Choose…");
     {
         let ctx = ctx.clone();
         pick.connect_clicked(move |b| {
@@ -88,7 +88,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     }
     me.add(&pic_row);
 
-    let (pw_row, change) = button_row("Password", "Also unlocks your saved passwords at login", "Change…");
+    let (pw_row, change) = button_row("Password", "", "Change…");
     {
         let ctx = ctx.clone();
         change.connect_clicked(move |_| {
@@ -99,9 +99,9 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     }
     me.add(&pw_row);
 
-    let login = group("Logging in", None);
+    let login = group("Authentication", None);
     if cmd::exists("fprintd-enroll") {
-        let (fp_row, enroll) = button_row("Fingerprint", "Unlock and sign in with your finger (turn it on in Lock & Idle)", "Add finger…");
+        let (fp_row, enroll) = button_row("Fingerprint", "", "Add finger…");
         {
             let ctx = ctx.clone();
             enroll.connect_clicked(move |_| {
@@ -112,11 +112,10 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
         }
         login.add(&fp_row);
     } else {
-        login.add(&status_row("Fingerprint", "No fingerprint reader support installed (fprintd)"));
+        login.add(&status_row("Fingerprint", "Requires fprintd"));
     }
     let auto = adw::SwitchRow::new();
-    auto.set_title("Automatic login");
-    auto.set_subtitle("Starts your desktop without the login screen. Saved passwords then ask to be unlocked once.");
+    auto.set_title("Automatic Login");
     auto.set_active(std::fs::read_to_string(AUTOLOGIN).map(|s| s.contains(&format!("User={}", user()))).unwrap_or(false));
     {
         let ctx = ctx.clone();

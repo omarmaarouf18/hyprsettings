@@ -34,9 +34,9 @@ fn switch(ctx: &Ctx, title: &str, subtitle: &str, key: &str) -> adw::SwitchRow {
 }
 
 pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
-    let history = group("File history", None);
-    history.add(&switch(ctx, "Remember recently used files", "Apps show them under Recent", "remember-recent-files"));
-    let (row, clear) = button_row("Clear history", "Forget every recently used file now", "Clear");
+    let history = group("File History", None);
+    history.add(&switch(ctx, "File History", "", "remember-recent-files"));
+    let (row, clear) = button_row("Clear File History", "", "Clear");
     clear.add_css_class("destructive-action");
     {
         let ctx = ctx.clone();
@@ -50,16 +50,16 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     }
     history.add(&row);
 
-    let cleanup = group("Trash & temporary files", Some("Cleaned when you log in."));
-    cleanup.add(&switch(ctx, "Empty the trash automatically", "", "remove-old-trash-files"));
-    cleanup.add(&switch(ctx, "Delete temporary files automatically", "", "remove-old-temp-files"));
+    let cleanup = group("Trash & Temporary Files", None);
+    cleanup.add(&switch(ctx, "Automatically Delete Trash", "", "remove-old-trash-files"));
+    cleanup.add(&switch(ctx, "Automatically Delete Temporary Files", "", "remove-old-temp-files"));
     let age = combo("After", "", AGES, &gget("old-files-age").trim_start_matches("uint32 ").to_string());
     {
         let ctx = ctx.clone();
         on_selected(&age, move |i| gset(&ctx, "old-files-age", AGES[i].0));
     }
     cleanup.add(&age);
-    let (row, empty) = button_row("Trash", "Delete everything in the trash now", "Empty");
+    let (row, empty) = button_row("Trash", "", "Empty");
     empty.add_css_class("destructive-action");
     {
         let ctx = ctx.clone();
@@ -74,7 +74,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     cleanup.add(&row);
 
     let lock = group("Screen lock", None);
-    let (row, open) = button_row("Lock screen and idle", "When the screen locks, blanks and the laptop sleeps", "Open");
+    let (row, open) = button_row("Screen Lock", "", "Open");
     open.set_action_name(Some("win.show-page"));
     open.set_action_target_value(Some(&"lock".to_variant()));
     lock.add(&row);

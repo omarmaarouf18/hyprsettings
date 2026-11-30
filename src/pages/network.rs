@@ -133,7 +133,7 @@ fn after(ctx: &Ctx, dynp: &Rc<Dynamic>, ok: &str) -> impl FnOnce(Result<String, 
 }
 
 fn ask_password(ctx: &Ctx, dynp: &Rc<Dynamic>, ssid: String) {
-    let dialog = adw::AlertDialog::new(Some(&format!("Connect to {ssid}")), Some("Enter the network password"));
+    let dialog = adw::AlertDialog::new(Some(&format!("Connect to {ssid}")), Some("Password"));
     let entry = gtk::PasswordEntry::new();
     entry.set_show_peek_icon(true);
     entry.set_activates_default(true);
@@ -269,7 +269,7 @@ fn render(ctx: &Ctx, dynp: &Rc<Dynamic>, st: State) -> Vec<adw::PreferencesGroup
 
     let vpn = group(
         "VPN",
-        if st.vpns.is_empty() { Some("No VPN connections yet. Add one from Advanced settings below.") } else { None },
+        if st.vpns.is_empty() { Some("No VPN connections") } else { None },
     );
     for v in &st.vpns {
         let row = adw::SwitchRow::new();
@@ -286,7 +286,7 @@ fn render(ctx: &Ctx, dynp: &Rc<Dynamic>, st: State) -> Vec<adw::PreferencesGroup
     groups.push(vpn);
 
     let advanced = group("Advanced", None);
-    let row = status_row("Advanced network settings", "Static IP, DNS, proxy, hidden networks, new VPN");
+    let row = status_row("Advanced Network Settings", "");
     row.set_activatable(true);
     row.add_suffix(&gtk::Image::from_icon_name("adw-external-link-symbolic"));
     {

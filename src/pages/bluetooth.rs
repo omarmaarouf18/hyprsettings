@@ -173,7 +173,7 @@ fn render(ctx: &Ctx, page: &Rc<Page>, st: State) -> Vec<adw::PreferencesGroup> {
         return groups;
     }
 
-    let devices = group("My devices", if st.paired.is_empty() { Some("No paired devices yet.") } else { None });
+    let devices = group("Devices", if st.paired.is_empty() { Some("No paired devices yet.") } else { None });
     for d in &st.paired {
         let mut subtitle = if d.connected { "Connected".to_string() } else { "Not connected".to_string() };
         if let Some(b) = d.battery {
@@ -208,7 +208,7 @@ fn render(ctx: &Ctx, page: &Rc<Page>, st: State) -> Vec<adw::PreferencesGroup> {
     let nearby = group(
         "Nearby devices",
         Some(if scanning {
-            "Searching… put the device in pairing mode."
+            "Searching…"
         } else {
             "Put the device in pairing mode, then search."
         }),
