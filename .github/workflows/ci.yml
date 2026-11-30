@@ -1,0 +1,44 @@
+name: CI
+
+# Tests and builds every push to main on Fedora. A commit that passes moves to the stable
+# branch (fast-forward), which the desktop installs from.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Test and build (Fedora)
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:44
+    steps:
+      - name: Install dependencies
+        run: dnf install -y --setopt=install_weak_deps=False git rust cargo gtk4-devel libadwaita-devel bash
+
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Shell scripts parse
+        run: for f in tools/*; do head -1 "$f" | grep -q bash && bash -n "$f"; done; sh -n install.sh
+
+      - name: Test
+        run: cargo test --locked || cargo test
+
+      - name: Build (release)
+        run: cargo build --release
+
+      - name: Mark as stable
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git push origin "HEAD:refs/heads/stable"
