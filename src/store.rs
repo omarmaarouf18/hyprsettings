@@ -150,11 +150,47 @@ impl Default for Appearance {
 pub struct Keyboard {
     pub layouts: String,
     pub switch_option: String,
+    /// Milliseconds a key is held before it repeats.
+    #[serde(default = "repeat_delay")]
+    pub repeat_delay: i64,
+    /// Repeats per second while held.
+    #[serde(default = "repeat_rate")]
+    pub repeat_rate: i64,
+    #[serde(default)]
+    pub numlock: bool,
+}
+
+fn repeat_delay() -> i64 {
+    600
+}
+
+fn repeat_rate() -> i64 {
+    25
 }
 
 impl Default for Keyboard {
     fn default() -> Self {
-        Self { layouts: "us".into(), switch_option: "grp:alt_shift_toggle".into() }
+        Self {
+            layouts: "us".into(),
+            switch_option: "grp:alt_shift_toggle".into(),
+            repeat_delay: repeat_delay(),
+            repeat_rate: repeat_rate(),
+            numlock: false,
+        }
+    }
+}
+
+/// Accessibility: what isn't a GTK setting (those are written straight to gsettings).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Accessibility {
+    pub cursor_size: i64,
+    pub reduce_motion: bool,
+}
+
+impl Default for Accessibility {
+    fn default() -> Self {
+        Self { cursor_size: 24, reduce_motion: false }
     }
 }
 
@@ -262,6 +298,8 @@ pub struct Settings {
     pub shortcuts: Shortcuts,
     #[serde(default)]
     pub asus: AsusCfg,
+    #[serde(default)]
+    pub accessibility: Accessibility,
     /// Set once the pointer settings were read from the running compositor.
     #[serde(default)]
     pub pointer_detected: bool,
@@ -319,6 +357,9 @@ fn detect() -> Settings {
         switch_option: hypr::get_str("input:kb_options")
             .and_then(|o| o.split(',').find(|p| p.starts_with("grp:")).map(str::to_string))
             .unwrap_or_else(|| Keyboard::default().switch_option),
+        repeat_delay: hypr::get_int("input:repeat_delay").unwrap_or_else(repeat_delay),
+        repeat_rate: hypr::get_int("input:repeat_rate").unwrap_or_else(repeat_rate),
+        numlock: hypr::get_int("input:numlock_by_default").map(|v| v != 0).unwrap_or(false),
     };
     Settings {
         monitors: hypr::monitors().iter().filter(|m| !m.disabled).map(monitor_from_live).collect(),

@@ -1,4 +1,4 @@
-use super::Ctx;
+use super::{button_row, on_value, spin_row, Ctx};
 use crate::lua;
 use adw::prelude::*;
 
@@ -52,5 +52,44 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     group.add(&layouts);
     group.add(&switch);
     page.add(&group);
+
+    let typing = super::group("Typing", None);
+    let delay = spin_row("Repeat delay (ms)", "How long a key is held before it repeats", 150.0, 1500.0, 50.0, 0, k.repeat_delay as f64);
+    {
+        let ctx = ctx.clone();
+        on_value(&delay, move |v| {
+            ctx.settings.borrow_mut().keyboard.repeat_delay = v as i64;
+            ctx.applied(lua::apply_keyboard(&ctx.settings.borrow()));
+        });
+    }
+    let rate = spin_row("Repeat speed", "Characters per second while a key is held", 5.0, 80.0, 1.0, 0, k.repeat_rate as f64);
+    {
+        let ctx = ctx.clone();
+        on_value(&rate, move |v| {
+            ctx.settings.borrow_mut().keyboard.repeat_rate = v as i64;
+            ctx.applied(lua::apply_keyboard(&ctx.settings.borrow()));
+        });
+    }
+    let numlock = adw::SwitchRow::new();
+    numlock.set_title("Num Lock on at login");
+    numlock.set_active(k.numlock);
+    {
+        let ctx = ctx.clone();
+        numlock.connect_active_notify(move |row| {
+            ctx.settings.borrow_mut().keyboard.numlock = row.is_active();
+            ctx.applied(lua::apply_keyboard(&ctx.settings.borrow()));
+        });
+    }
+    typing.add(&delay);
+    typing.add(&rate);
+    typing.add(&numlock);
+    page.add(&typing);
+
+    let more = super::group("Shortcuts", None);
+    let (row, open) = button_row("Keyboard shortcuts", "See and change what every key combination does", "Open");
+    open.set_action_name(Some("win.show-page"));
+    open.set_action_target_value(Some(&"shortcuts".to_variant()));
+    more.add(&row);
+    page.add(&more);
     page
 }

@@ -65,10 +65,26 @@ pub fn appearance_lua(a: &Appearance) -> String {
 
 pub fn keyboard_lua(k: &Keyboard) -> String {
     format!(
-        "hl.config({{ input = {{ kb_layout = {}, kb_options = {} }} }})",
+        "hl.config({{ input = {{ kb_layout = {}, kb_options = {}, repeat_delay = {}, repeat_rate = {}, numlock_by_default = {} }} }})",
         lua_str(k.layouts.trim()),
-        lua_str(&k.switch_option)
+        lua_str(&k.switch_option),
+        k.repeat_delay.clamp(100, 2000),
+        k.repeat_rate.clamp(1, 100),
+        k.numlock
     )
+}
+
+/// Bigger pointer and no motion; GTK's own accessibility settings go through gsettings.
+pub fn accessibility_lua(a: &crate::store::Accessibility) -> Vec<String> {
+    let size = a.cursor_size.clamp(16, 128);
+    let mut out = vec![
+        format!("hl.env(\"XCURSOR_SIZE\", \"{size}\")"),
+        format!("hl.env(\"HYPRCURSOR_SIZE\", \"{size}\")"),
+    ];
+    if a.reduce_motion {
+        out.push("hl.config({ animations = { enabled = false } })".into());
+    }
+    out
 }
 
 pub fn pointer_lua(p: &Pointer) -> String {
@@ -326,6 +342,9 @@ pub fn render(settings: &Settings) -> String {
     out.push(String::new());
     out.push("-- Keyboard".to_string());
     out.push(keyboard_lua(&settings.keyboard));
+    out.push(String::new());
+    out.push("-- Accessibility".to_string());
+    out.extend(accessibility_lua(&settings.accessibility));
     out.push(String::new());
     out.push("-- Mouse and touchpad".to_string());
     out.push(pointer_lua(&settings.pointer));
