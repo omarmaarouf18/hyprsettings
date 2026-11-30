@@ -1,7 +1,8 @@
 //! Displays: drag screens into place (they snap edge to edge), pick resolution,
 //! scale and rotation. Every change is applied live; Save persists it.
 
-use super::{on_value, spin_row, Ctx};
+use super::{combo, group, on_selected, on_value, shell_switch, spin_row, Ctx};
+use crate::display_mode::{self, Mode};
 use crate::lua;
 use crate::store::MonitorCfg;
 use adw::prelude::*;
@@ -10,6 +11,58 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 const ROTATIONS: &[&str] = &["Normal", "90°", "180°", "270°"];
+const VRR: &[(&str, &str)] = &[("-1", "Automatic"), ("0", "Off"), ("1", "On"), ("2", "Only in fullscreen (games, video)")];
+
+/// After a change that can leave you without a picture: keep it, or it goes back by itself.
+fn confirm_or_revert(ctx: &Ctx, parent: &impl IsA<gtk::Widget>, before: Vec<crate::store::MonitorCfg>, on_revert: Rc<dyn Fn()>) {
+    let dialog = adw::AlertDialog::new(Some("Keep these display settings?"), Some("They go back in 15 seconds."));
+    dialog.add_response("revert", "Revert");
+    dialog.add_response("keep", "Keep Changes");
+    dialog.set_response_appearance("keep", adw::ResponseAppearance::Suggested);
+    dialog.set_default_response(Some("keep"));
+    dialog.set_close_response("revert");
+    let decided = Rc::new(Cell::new(false));
+    let revert = {
+        let (ctx, decided) = (ctx.clone(), decided.clone());
+        Rc::new(move || {
+            if decided.replace(true) {
+                return;
+            }
+            ctx.settings.borrow_mut().monitors = before.clone();
+            ctx.applied(lua::apply_monitors(&ctx.settings.borrow()));
+            on_revert();
+        })
+    };
+    {
+        let (revert, decided) = (revert.clone(), decided.clone());
+        dialog.connect_response(None, move |_, resp| {
+            if resp == "keep" {
+                decided.set(true);
+            } else {
+                revert();
+            }
+        });
+    }
+    let countdown = Rc::new(Cell::new(15u32));
+    {
+        let (dialog, revert, decided) = (dialog.clone(), revert.clone(), decided.clone());
+        gtk::glib::timeout_add_seconds_local(1, move || {
+            if decided.get() {
+                return gtk::glib::ControlFlow::Break;
+            }
+            let left = countdown.get().saturating_sub(1);
+            countdown.set(left);
+            if left == 0 {
+                revert();
+                dialog.close();
+                return gtk::glib::ControlFlow::Break;
+            }
+            dialog.set_body(&format!("They go back in {left} seconds."));
+            gtk::glib::ControlFlow::Continue
+        });
+    }
+    dialog.present(Some(parent));
+}
 /// Logical px within which a dragged screen lines up with a neighbour's edge.
 const SNAP_ALIGN: i32 = 80;
 
@@ -261,6 +314,50 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     area.add_controller(gesture);
     page.add(&arrange);
 
+    // --- Join / mirror / one screen (Super+P cycles these too) ---
+    let modes = display_mode::modes(&ctx.settings.borrow().monitors);
+    if !modes.is_empty() {
+        let mode_group = group("Multiple displays", Some("Super+P switches between these."));
+        let labels: Vec<String> = modes.iter().map(display_mode::label).collect();
+        let keys: Vec<String> = modes.iter().map(Mode::key).collect();
+        let options: Vec<(&str, &str)> = keys.iter().zip(&labels).map(|(k, l)| (k.as_str(), l.as_str())).collect();
+        let now = display_mode::current(&ctx.settings.borrow().monitors).key();
+        let row = combo("Mode", "", &options, &now);
+        let applying = Rc::new(Cell::new(false));
+        {
+            let (ctx, area, row_c, applying) = (ctx.clone(), area.clone(), row.clone(), applying.clone());
+            let keys = keys.clone();
+            on_selected(&row, move |i| {
+                if applying.get() {
+                    return;
+                }
+                let Some(mode) = Mode::parse(&keys[i]) else { return };
+                if mode == display_mode::current(&ctx.settings.borrow().monitors) {
+                    return;
+                }
+                let before = ctx.settings.borrow().monitors.clone();
+                display_mode::apply(&mut ctx.settings.borrow_mut(), &mode);
+                area.queue_draw();
+                ctx.applied(lua::apply_monitors(&ctx.settings.borrow()));
+                let on_revert: Rc<dyn Fn()> = {
+                    let (ctx, area, row_c, applying, keys) = (ctx.clone(), area.clone(), row_c.clone(), applying.clone(), keys.clone());
+                    Rc::new(move || {
+                        let back = display_mode::current(&ctx.settings.borrow().monitors).key();
+                        applying.set(true);
+                        if let Some(j) = keys.iter().position(|k| *k == back) {
+                            row_c.set_selected(j as u32);
+                        }
+                        applying.set(false);
+                        area.queue_draw();
+                    })
+                };
+                confirm_or_revert(&ctx, &row_c, before, on_revert);
+            });
+        }
+        mode_group.add(&row);
+        page.add(&mode_group);
+    }
+
     // --- Per-monitor settings ---
     let count = ctx.settings.borrow().monitors.len();
     for index in 0..count {
@@ -334,10 +431,32 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
             });
         }
 
+        let vrr = combo("Variable refresh rate", "Smoother games on screens that support it", VRR, &m.vrr.to_string());
+        {
+            let ctx = ctx.clone();
+            on_selected(&vrr, move |i| {
+                ctx.settings.borrow_mut().monitors[index].vrr = VRR[i].0.parse().unwrap_or(-1);
+                ctx.applied(lua::apply_monitors(&ctx.settings.borrow()));
+            });
+        }
+
         group.add(&resolution);
         group.add(&scale);
         group.add(&rotation);
+        group.add(&vrr);
         page.add(&group);
+    }
+
+    if ctx.shell.available() {
+        let external = super::group("Brightness", None);
+        external.add(&shell_switch(
+            ctx,
+            "Control external screens' brightness",
+            "Over the screen's cable (DDC/CI). Their sliders show up in the Displays tile of the top-right menu.",
+            &["brightness", "enable_ddcutil"],
+            false,
+        ));
+        page.add(&external);
     }
 
     if count == 0 {
@@ -364,6 +483,9 @@ mod tests {
             y,
             scale: 1.0,
             transform: 0,
+            enabled: true,
+            mirror: String::new(),
+            vrr: -1,
             modes: vec![],
         }
     }

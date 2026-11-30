@@ -17,9 +17,22 @@ pub struct MonitorCfg {
     pub scale: f64,
     #[serde(default)]
     pub transform: i32,
+    /// False when the screen is turned off ("only the other screen").
+    #[serde(default = "yes")]
+    pub enabled: bool,
+    /// Shows the same picture as this output (mirror mode); empty when not mirroring.
+    #[serde(default)]
+    pub mirror: String,
+    /// Variable refresh rate: -1 follows Hyprland's default, 0 off, 1 on, 2 fullscreen only.
+    #[serde(default = "minus_one")]
+    pub vrr: i32,
     /// Modes reported by the compositor ("1920x1080@60.00Hz"); refreshed on start, not saved.
     #[serde(skip)]
     pub modes: Vec<String>,
+}
+
+fn minus_one() -> i32 {
+    -1
 }
 
 impl MonitorCfg {
@@ -279,6 +292,9 @@ fn monitor_from_live(m: &hypr::LiveMonitor) -> MonitorCfg {
         y: m.y,
         scale: m.scale,
         transform: m.transform,
+        enabled: !m.disabled,
+        mirror: String::new(),
+        vrr: -1,
         modes,
     }
 }
@@ -305,7 +321,7 @@ fn detect() -> Settings {
             .unwrap_or_else(|| Keyboard::default().switch_option),
     };
     Settings {
-        monitors: hypr::monitors().iter().map(monitor_from_live).collect(),
+        monitors: hypr::monitors().iter().filter(|m| !m.disabled).map(monitor_from_live).collect(),
         workspaces: WorkspaceCfg::default(),
         appearance,
         keyboard,

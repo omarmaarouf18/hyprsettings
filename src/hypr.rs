@@ -47,10 +47,14 @@ pub struct LiveMonitor {
     pub transform: i32,
     #[serde(default)]
     pub available_modes: Vec<String>,
+    /// Turned off in the layout (still plugged in).
+    #[serde(default)]
+    pub disabled: bool,
 }
 
 pub fn monitors() -> Vec<LiveMonitor> {
-    hyprctl(&["monitors", "-j"])
+    // "all" also lists screens that are turned off, so they can be turned back on.
+    hyprctl(&["monitors", "all", "-j"])
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_default()

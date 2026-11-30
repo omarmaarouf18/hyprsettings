@@ -20,14 +20,25 @@ pub fn settings_lua_path() -> PathBuf {
 }
 
 pub fn monitor_lua(m: &MonitorCfg) -> String {
+    if !m.enabled {
+        return format!("hl.monitor({{ output = {}, disabled = true }})", lua_str(&m.name));
+    }
+    let mut extra = String::new();
+    if !m.mirror.is_empty() && m.mirror != m.name {
+        extra.push_str(&format!(", mirror = {}", lua_str(&m.mirror)));
+    }
+    if m.vrr >= 0 {
+        extra.push_str(&format!(", vrr = {}", m.vrr));
+    }
     format!(
-        "hl.monitor({{ output = {}, mode = {}, position = \"{}x{}\", scale = {}, transform = {} }})",
+        "hl.monitor({{ output = {}, mode = {}, position = \"{}x{}\", scale = {}, transform = {}{} }})",
         lua_str(&m.name),
         lua_str(&m.mode_string()),
         m.x,
         m.y,
         trim_float(m.scale),
-        m.transform
+        m.transform,
+        extra
     )
 }
 
@@ -465,6 +476,9 @@ mod tests {
             y: 0,
             scale: 1.0,
             transform: 0,
+            enabled: true,
+            mirror: String::new(),
+            vrr: -1,
             modes: vec![],
         };
         let mut s = Settings::default();

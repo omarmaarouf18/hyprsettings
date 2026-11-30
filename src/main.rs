@@ -1,5 +1,6 @@
 mod cmd;
 mod desktop;
+mod display_mode;
 mod hypr;
 mod jack;
 mod lua;
@@ -267,6 +268,21 @@ fn main() -> gtk::glib::ExitCode {
         .position(|a| a == "--page")
         .and_then(|i| args.get(i + 1))
         .map(|p| page_alias(p).to_string());
+    // Super+P: join / mirror / one screen. Prints what it switched to.
+    if let Some(i) = args.iter().position(|a| a == "--display-mode") {
+        let arg = args.get(i + 1).map(String::as_str).unwrap_or("next");
+        return match display_mode::run_cli(arg) {
+            Ok(label) => {
+                let _ = cmd::launch("notify-send", &["-a", "Displays", "-i", "video-display-symbolic", "-t", "2500", &label]);
+                println!("{label}");
+                gtk::glib::ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("hyprsettings: {e}");
+                gtk::glib::ExitCode::FAILURE
+            }
+        };
+    }
     // The headset question hs-sound-events asks when headphones are plugged in.
     if args.iter().any(|a| a == "--jack-dialog") {
         return jack::run();
