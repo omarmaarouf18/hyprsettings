@@ -62,7 +62,7 @@ if grep -q '>>> hyprsettings' "$HYPR_LUA" 2>/dev/null; then
 else
   report warn hyprland "HyprSettings settings not loaded yet" "" "Open HyprSettings and press Save once"
 fi
-if grep -Eq 'workspace_rule' "$HYPR_LUA" 2>/dev/null && grep -q '>>> hyprsettings' "$HYPR_LUA"; then
+if grep -Eq '^[[:space:]]*hl\.workspace_rule' "$HYPR_LUA" 2>/dev/null && grep -q '>>> hyprsettings' "$HYPR_LUA"; then
   report warn hyprland "Old workspace rules still in hyprland.lua" "HyprSettings → Workspaces sets these now" \
     "Delete the hl.workspace_rule lines from hyprland.lua"
 fi
