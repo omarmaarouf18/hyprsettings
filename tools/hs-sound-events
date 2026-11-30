@@ -9,6 +9,7 @@ Runs in the background (started with Hyprland). Needs pactl (pipewire-pulse) and
 """
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -103,7 +104,24 @@ def notify(title, body, icon, actions=()):
     return out or None
 
 
+def ask_with_dialog():
+    """The GNOME-style window from HyprSettings; None when it isn't installed or was closed."""
+    exe = shutil.which("hyprsettings") or os.path.expanduser("~/.local/bin/hyprsettings")
+    if not os.path.exists(exe):
+        return None, False
+    try:
+        out = subprocess.run([exe, "--jack-dialog"], capture_output=True, text=True, timeout=60).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None, False
+    return (out.splitlines()[-1] if out else None), True
+
+
 def ask_what_was_plugged(card):
+    choice, shown = ask_with_dialog()
+    if shown:
+        if choice in ("headphones", "headset", "microphone"):
+            apply_choice(choice)
+        return
     choice = notify(
         "Headphones plugged in",
         f"What did you plug into {card_label(card)}?",
@@ -126,7 +144,22 @@ def new_device_sink(index):
     return None
 
 
+def check():
+    """hs-sound-events --check: what the jack detection sees (plug and unplug, run again)."""
+    for card in pactl_json("list", "cards"):
+        ports = [p for p in ports_of(card) if "head" in p["name"].lower() or "mic" in p["name"].lower()]
+        if not ports:
+            continue
+        print(card_label(card), "-", card.get("name"))
+        print("  headphones plugged in:", headphones_in(card), "| combo jack:", has_combo_jack(card))
+        for p in ports:
+            print(f"  {p['name']:40} {p.get('availability', '?')}")
+    return 0
+
+
 def main():
+    if "--check" in sys.argv:
+        return check()
     if not shutil.which("pactl"):
         print("hs-sound-events: pactl is missing (install pipewire-pulseaudio)", file=sys.stderr)
         return 1

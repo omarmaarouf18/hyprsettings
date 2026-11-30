@@ -166,6 +166,13 @@ fi
 active cups && report ok devices "Printing (CUPS)" || report warn devices "Printing service off" "" "sudo systemctl enable --now cups"
 have system-config-printer || report warn devices "Printer setup tool missing" "Add printer button" "sudo dnf install system-config-printer"
 have powerprofilesctl && report ok devices "Power modes" || report warn devices "Power modes unavailable" "" "sudo dnf install tuned-ppd"
+if [ -x "$HOME/.local/bin/hs-sound-events" ]; then
+  if pgrep -f hs-sound-events >/dev/null 2>&1; then
+    report ok devices "Headset question and audio switching running"
+  else
+    report warn devices "Headset question not running" "starts with Hyprland" "log out and back in, or run: setsid -f ~/.local/bin/hs-sound-events"
+  fi
+fi
 if grep -q ASUS /sys/class/dmi/id/sys_vendor 2>/dev/null && ! have asusctl; then
   report warn devices "ASUS tools not installed" "keyboard lighting, fan modes and the ASUS keys need asusctl" "hs-asus install"
 fi

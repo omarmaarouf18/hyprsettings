@@ -1,6 +1,7 @@
 mod cmd;
 mod desktop;
 mod hypr;
+mod jack;
 mod lua;
 mod noctalia;
 mod pages;
@@ -266,6 +267,10 @@ fn main() -> gtk::glib::ExitCode {
         .position(|a| a == "--page")
         .and_then(|i| args.get(i + 1))
         .map(|p| page_alias(p).to_string());
+    // The headset question hs-sound-events asks when headphones are plugged in.
+    if args.iter().any(|a| a == "--jack-dialog") {
+        return jack::run();
+    }
     // After an update: regenerate hyprsettings.lua from the saved settings, then exit.
     if args.iter().any(|a| a == "--refresh") {
         lua::refresh_generated(&store::load());
