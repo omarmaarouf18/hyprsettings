@@ -12,6 +12,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     general.add(&shell_switch(ctx, "Show the dock", "", &["dock", "enabled"], true));
     general.add(&shell_combo(ctx, "Position", "", &["dock", "position"], POSITIONS, "bottom"));
     general.add(&shell_switch(ctx, "Only on the active screen", "", &["dock", "active_monitor_only"], false));
+    general.add(&shell_switch(ctx, "Open apps with a double click", "One click on a closed app does nothing, so a stray click starts nothing. Switching to an open app stays one click.", &["dock", "double_click_to_open"], false));
     general.add(&shell_combo(ctx, "App grid button", "", &["dock", "launcher_position"], LAUNCHER, "end"));
 
     let hide = group("Auto-hide", None);
