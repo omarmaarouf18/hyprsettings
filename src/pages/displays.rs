@@ -456,6 +456,13 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
             &["brightness", "enable_ddcutil"],
             false,
         ));
+        external.add(&shell_switch(
+            ctx,
+            "Same Brightness on All Displays",
+            "Brightness keys change every screen together",
+            &["brightness", "sync_all_monitors"],
+            false,
+        ));
         page.add(&external);
     }
 

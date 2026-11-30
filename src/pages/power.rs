@@ -98,7 +98,7 @@ fn profile_label(p: &str) -> &str {
     }
 }
 
-fn gpu_label(m: &str) -> String {
+pub fn gpu_label(m: &str) -> String {
     match m {
         "Integrated" => "Integrated".into(),
         "Hybrid" => "Hybrid".into(),
@@ -109,7 +109,7 @@ fn gpu_label(m: &str) -> String {
     }
 }
 
-fn gpu_help(m: &str) -> &'static str {
+pub fn gpu_help(m: &str) -> &'static str {
     match m {
         "Integrated" => "Integrated graphics only",
         "Hybrid" => "Discrete GPU on demand",
@@ -206,7 +206,10 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, s: &State) -> Vec<adw::Prefer
         let opts: Vec<(&str, &str)> = s.gpu_modes.iter().zip(&labels).map(|(m, l)| (m.as_str(), l.as_str())).collect();
         let row = combo("GPU Mode", gpu_help(&s.gpu_mode), &opts, &s.gpu_mode);
         if !s.gpu_pending.is_empty() && !s.gpu_pending.eq_ignore_ascii_case("none") {
-            row.set_subtitle(&format!("Waiting for you to log out: {}", s.gpu_pending));
+            row.set_subtitle(match crate::gpu::parse_action(&s.gpu_pending) {
+                crate::gpu::Action::Reboot => "Change waiting for a restart",
+                _ => "Change waiting for you to log out",
+            });
         }
         let modes = s.gpu_modes.clone();
         let current = s.gpu_mode.clone();
@@ -235,7 +238,11 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, s: &State) -> Vec<adw::Prefer
                 let (ctx, refresh) = (ctx.clone(), refresh.clone());
                 cmd::spawn("supergfxctl", &["-m", &m2], move |r| {
                     match r {
-                        Ok(out) => ctx.toast(if out.trim().is_empty() { "GPU mode changes after you log out" } else { out.trim() }),
+                        Ok(out) => ctx.toast(match crate::gpu::parse_action(&out) {
+                            crate::gpu::Action::Reboot => "Restart to finish changing the GPU mode",
+                            crate::gpu::Action::Logout => "Log out to finish changing the GPU mode",
+                            crate::gpu::Action::None => "GPU mode changed",
+                        }),
                         Err(e) => ctx.toast(&format!("Could not change GPU mode: {e}")),
                     }
                     refresh();

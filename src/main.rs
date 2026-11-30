@@ -1,6 +1,7 @@
 mod cmd;
 mod desktop;
 mod display_mode;
+mod gpu;
 mod hypr;
 mod jack;
 mod lua;
@@ -314,6 +315,10 @@ fn main() -> gtk::glib::ExitCode {
     // The headset question hs-sound-events asks when headphones are plugged in.
     if args.iter().any(|a| a == "--jack-dialog") {
         return jack::run();
+    }
+    // The GPU tile in the control center.
+    if args.iter().any(|a| a == "--gpu-dialog") {
+        return gpu::run();
     }
     // After an update: regenerate hyprsettings.lua from the saved settings, then exit.
     if args.iter().any(|a| a == "--refresh") {
