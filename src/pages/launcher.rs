@@ -16,6 +16,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     layout.add(&shell_switch(ctx, "Hide system tools", "Printer setup, network editors, mixers and terminal-only programs stay out of the grid; search still finds them. Right-click any app for Hide or Show.", &l("hide_system_tools"), true));
     layout.add(&shell_switch(ctx, "Arrange apps by hand", "Drag apps and folders anywhere in the grid. Your order stays; use doesn't reshuffle it.", &l("arrange_freely"), false));
     layout.add(&shell_switch(ctx, "Open apps with a double click", "One click only selects, so a stray click doesn't launch anything. Enter still opens.", &l("double_click_to_open"), false));
+    layout.add(&shell_switch(ctx, "Full screen, like GNOME", "Covers the screen over the blurred desktop; click outside the apps to close", &l("overview"), false));
     layout.add(&shell_switch(ctx, "Big icons", "A roomier grid like GNOME's app overview", &l("large_icons"), false));
     layout.add(&shell_int(ctx, "Width", "", &l("width"), 560, 1100, 10, 760));
 
