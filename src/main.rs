@@ -284,6 +284,30 @@ fn main() -> gtk::glib::ExitCode {
             }
         };
     }
+    // Lid closed with an external screen on: turn the laptop panel off (clamshell); opened: back
+    // to the saved layout. Without an external screen this does nothing (the system suspends).
+    if let Some(i) = args.iter().position(|a| a == "--lid") {
+        let closed = args.get(i + 1).map(String::as_str) == Some("close");
+        let settings = store::load();
+        let external_on = settings.monitors.iter().any(|m| m.enabled && !display_mode::is_laptop(&m.name));
+        if closed && external_on {
+            for m in settings.monitors.iter().filter(|m| display_mode::is_laptop(&m.name)) {
+                let _ = hypr::eval(&format!("hl.monitor({{ output = {}, disabled = true }})", hypr::lua_str(&m.name)));
+            }
+        } else if !closed {
+            let _ = lua::apply_monitors(&settings);
+        }
+        return gtk::glib::ExitCode::SUCCESS;
+    }
+    // A screen was plugged in or out: use the layout saved for this set of screens.
+    if args.iter().any(|a| a == "--apply-profile") {
+        let settings = store::load();
+        if store::saved_exists() {
+            let _ = lua::write(&settings);
+            let _ = lua::apply_monitors(&settings);
+        }
+        return gtk::glib::ExitCode::SUCCESS;
+    }
     // The headset question hs-sound-events asks when headphones are plugged in.
     if args.iter().any(|a| a == "--jack-dialog") {
         return jack::run();

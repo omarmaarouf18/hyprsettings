@@ -300,6 +300,10 @@ pub struct Settings {
     pub asus: AsusCfg,
     #[serde(default)]
     pub accessibility: Accessibility,
+    /// Screen layout remembered per set of connected screens ("HDMI-A-1+eDP-1" → layout), so
+    /// docking and undocking each get back the arrangement you last saved for them.
+    #[serde(default)]
+    pub display_profiles: std::collections::BTreeMap<String, Vec<MonitorCfg>>,
     /// Set once the pointer settings were read from the running compositor.
     #[serde(default)]
     pub pointer_detected: bool,
@@ -399,6 +403,14 @@ pub fn saved_exists() -> bool {
     json_path().is_file()
 }
 
+/// Name of a set of screens: their connector names, sorted, joined with "+".
+pub fn profile_key(names: &[String]) -> String {
+    let mut names: Vec<&str> = names.iter().map(String::as_str).collect();
+    names.sort_unstable();
+    names.dedup();
+    names.join("+")
+}
+
 pub fn load() -> Settings {
     let saved: Option<Settings> = std::fs::read_to_string(json_path())
         .ok()
@@ -407,6 +419,11 @@ pub fn load() -> Settings {
         return detect();
     };
     let live = hypr::monitors();
+    // This set of screens has its own saved layout: start from it.
+    let key = profile_key(&live.iter().map(|m| m.name.clone()).collect::<Vec<_>>());
+    if let Some(profile) = settings.display_profiles.get(&key) {
+        settings.monitors = profile.clone();
+    }
     let mut monitors = Vec::new();
     for m in &live {
         let mut cfg = monitor_from_live(m);
@@ -441,6 +458,16 @@ pub fn load() -> Settings {
 }
 
 pub fn save(settings: &Settings) -> Result<(), String> {
+    // Remember this layout for the screens connected right now.
+    let mut settings = settings.clone();
+    let connected = connected_names();
+    if !connected.is_empty() {
+        let layout: Vec<MonitorCfg> = settings.monitors.iter().filter(|m| connected.contains(&m.name)).cloned().collect();
+        if !layout.is_empty() {
+            settings.display_profiles.insert(profile_key(&connected), layout);
+        }
+    }
+    let settings = &settings;
     let path = json_path();
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -451,4 +478,17 @@ pub fn save(settings: &Settings) -> Result<(), String> {
 
 pub fn connected_names() -> Vec<String> {
     hypr::monitors().into_iter().map(|m| m.name).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn profile_key_ignores_order() {
+        let a = profile_key(&["eDP-1".to_string(), "HDMI-A-1".to_string()]);
+        let b = profile_key(&["HDMI-A-1".to_string(), "eDP-1".to_string()]);
+        assert_eq!(a, b);
+        assert_eq!(a, "HDMI-A-1+eDP-1");
+    }
 }
