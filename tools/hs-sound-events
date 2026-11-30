@@ -191,9 +191,11 @@ def ask_once(card):
 
 def watch_alsa_jacks():
     cards = [c for c in pactl_json("list", "cards") if has_combo_jack(c) and alsa_card_index(c) is not None]
+    if not cards:
+        return
     state = {alsa_card_index(c): alsa_jack_in(alsa_card_index(c)) for c in cards}
-    while True:
-        time.sleep(1)
+
+    def recheck():
         for card in cards:
             index = alsa_card_index(card)
             now = alsa_jack_in(index)
@@ -201,6 +203,20 @@ def watch_alsa_jacks():
                 ask_once(card)
             if now is not None:
                 state[index] = now
+
+    # Event-driven: alsactl prints a line whenever a control (the jack) changes; nothing runs
+    # in between. Without alsactl, fall back to reading the jack every 2 seconds.
+    if shutil.which("alsactl"):
+        while True:
+            proc = subprocess.Popen(["alsactl", "monitor"], stdout=subprocess.PIPE, text=True)
+            for line in proc.stdout:
+                if "Jack" in line:
+                    recheck()
+            proc.wait()
+            time.sleep(2)
+    while True:
+        time.sleep(2)
+        recheck()
 
 
 def check():
