@@ -33,8 +33,8 @@ pub const KEYS: &[(&str, &str, &str)] = &[
     ("XF86Launch4", "Lighting key (Fn+F4): next keyboard effect", "aura-next"),
     ("XF86KbdBrightnessUp", "Keyboard light up", "kbd up"),
     ("XF86KbdBrightnessDown", "Keyboard light down", "kbd down"),
-    ("XF86Launch3", "Armoury Crate key: next performance mode", "profile-next"),
-    ("XF86Launch1", "ROG key (older models): next performance mode", "profile-next"),
+    ("XF86Launch3", "Armoury Crate key: open ROG Control Center", "open"),
+    ("XF86Launch1", "ROG key (older models): open ROG Control Center", "open"),
 ];
 
 /// Lua for the ASUS keys (empty when switched off).

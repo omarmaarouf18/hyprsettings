@@ -4,6 +4,7 @@
 #   hs-asus profile-next           next performance mode (Fn+F5)
 #   hs-asus kbd up|down|off|low|med|high
 #   hs-asus aura-next              next keyboard lighting effect (Fn+F4)
+#   hs-asus open                   ROG Control Center (Armoury Crate key), or the ASUS settings page
 #   hs-asus status                 key=value lines for the settings app
 #   hs-asus keytest                show what the ASUS keys send (asks for your password)
 #   hs-asus install                install asusctl, supergfxctl and ROG Control Center
@@ -186,7 +187,17 @@ keytest() {
   sudo timeout 15 libinput debug-events --show-keycodes 2>/dev/null | grep --line-buffered -E 'KEYBOARD_KEY' | grep --line-buffered pressed
 }
 
+open_controller() {
+  if have rog-control-center; then
+    # It keeps one copy running and shows its window when started again.
+    setsid rog-control-center >/dev/null 2>&1 &
+  else
+    setsid "$HOME/.local/bin/hyprsettings" --page asus >/dev/null 2>&1 &
+  fi
+}
+
 case "${1:-}" in
+  open) open_controller ;;
   keytest) keytest ;;
   profile-next) profile_next ;;
   kbd) kbd "${2:-}" ;;
