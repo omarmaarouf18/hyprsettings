@@ -287,6 +287,9 @@ end"#
         bind(&format!("SUPER + CTRL + {key}"), format!("hs_workspace_step({dir}, false)"));
         bind(&format!("SUPER + CTRL + SHIFT + {key}"), format!("hs_workspace_step({dir}, true)"));
     }
+    // The mouse wheel with Super follows the same rules as Super+Ctrl+arrows.
+    bind("SUPER + mouse_down", "hs_workspace_step(1, false)".to_string());
+    bind("SUPER + mouse_up", "hs_workspace_step(-1, false)".to_string());
     for n in 1..=max.min(10) {
         let key = n % 10;
         bind(&format!("SUPER + {key}"), format!("hs_workspace_go({n}, false)"));

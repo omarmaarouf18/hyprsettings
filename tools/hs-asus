@@ -115,7 +115,10 @@ profile_next() {
 }
 
 aura_next() {
-  have asusctl || { echo "hs-asus: asusctl is not installed" >&2; return 1; }
+  if ! have asusctl; then
+    osd "Keyboard lighting" "Install the ASUS tools first: Settings → ASUS → Install" "dialog-information-symbolic"
+    return 1
+  fi
   quiet asusctl aura effect --next-mode || quiet asusctl aura --next-mode \
     || quiet asusctl aura -n || quiet asusctl led-mode -n
   osd "Keyboard lighting" "Next effect" "keyboard-brightness-symbolic"
