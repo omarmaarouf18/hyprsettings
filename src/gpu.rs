@@ -28,6 +28,65 @@ pub fn parse_action(text: &str) -> Action {
     }
 }
 
+/// MUX switch in the firmware (0 = NVIDIA only, 1 = hybrid). Newer kernels expose it through
+/// asus-armoury, older ones through asus-nb-wmi.
+const MUX_PATHS: &[&str] = &[
+    "/sys/class/firmware-attributes/asus-armoury/attributes/gpu_mux_mode/current_value",
+    "/sys/devices/platform/asus-nb-wmi/gpu_mux_mode",
+];
+
+pub fn has_mux() -> bool {
+    mux_path().is_some()
+}
+
+fn mux_path() -> Option<&'static str> {
+    MUX_PATHS.iter().copied().find(|p| std::path::Path::new(p).exists())
+}
+
+/// The modes to offer. With the MUX on NVIDIA only, supergfxd reports just that mode, but the
+/// switch back to Hybrid is still there.
+pub fn offered_modes(supported: &[String], current: &str, has_mux: bool) -> Vec<String> {
+    let mut modes: Vec<String> = supported
+        .iter()
+        .filter(|m| m.as_str() != "Vfio" && m.as_str() != "NvidiaNoModeset")
+        .cloned()
+        .collect();
+    let muxed = current == "AsusMuxDgpu" || modes.iter().any(|m| m == "AsusMuxDgpu");
+    if muxed || has_mux {
+        for m in ["Hybrid", "AsusMuxDgpu"] {
+            if !modes.iter().any(|x| x == m) {
+                modes.push(m.to_string());
+            }
+        }
+    }
+    // With the MUX on NVIDIA only, Integrated needs Hybrid first.
+    if current == "AsusMuxDgpu" {
+        modes.retain(|m| m != "Integrated");
+    }
+    let order = |m: &String| ["Integrated", "Hybrid", "AsusMuxDgpu", "AsusEgpu"].iter().position(|x| x == m).unwrap_or(9);
+    modes.sort_by_key(order);
+    modes
+}
+
+/// Switches the mode (blocking). supergfxctl first; if it refuses a MUX change, the firmware
+/// switch is set directly (asks for the password) and supergfxd's saved mode follows it.
+pub fn set_mode(mode: &str, current: &str) -> Result<Action, String> {
+    match cmd::run_str("supergfxctl", &["-m", mode]) {
+        Ok(out) => Ok(parse_action(&out)),
+        Err(e) => {
+            let mux_change = (mode == "AsusMuxDgpu") != (current == "AsusMuxDgpu");
+            let Some(path) = mux_path().filter(|_| mux_change) else {
+                return Err(e);
+            };
+            let value = if mode == "AsusMuxDgpu" { "0" } else { "1" };
+            let script = format!(
+                "echo {value} > '{path}' && sed -i 's/\\(\"mode\": *\"\\)[A-Za-z]*\"/\\1{mode}\"/' /etc/supergfxd.conf"
+            );
+            cmd::run_str("pkexec", &["sh", "-c", &script]).map(|_| Action::Reboot).map_err(|e2| format!("{e}\n{e2}"))
+        }
+    }
+}
+
 fn icon(mode: &str) -> &'static str {
     match mode {
         "Integrated" => "battery-full-symbolic",
@@ -153,25 +212,30 @@ fn build(app: &adw::Application) {
         error.add_css_class("error");
         error.set_wrap(true);
         error.set_visible(false);
-        for mode in modes.iter().filter(|m| m.as_str() != "Vfio" && m.as_str() != "NvidiaNoModeset") {
+        for mode in offered_modes(&modes, &current, mux_path().is_some()).iter() {
             let is_current = *mode == current;
             let button = card(mode, is_current);
             if !is_current {
+                let current = current.clone();
                 let (window, body, error, mode) = (window.clone(), body.clone(), error.clone(), mode.clone());
                 button.connect_clicked(move |b| {
                     b.set_sensitive(false);
-                    let (window, body, error, mode) = (window.clone(), body.clone(), error.clone(), mode.clone());
+                    let (window, body, error, mode, current) =
+                        (window.clone(), body.clone(), error.clone(), mode.clone(), current.clone());
                     let b = b.clone();
-                    let arg = mode.clone();
-                    cmd::spawn("supergfxctl", &["-m", &arg], move |r| match r {
-                        Ok(out) => match parse_action(&out) {
-                            Action::None => window.close(),
-                            action => show_finish(&window, &body, &mode, action),
-                        },
+                    let (arg, cur) = (mode.clone(), current.clone());
+                    gtk::glib::spawn_future_local(async move {
+                        let r = gtk::gio::spawn_blocking(move || set_mode(&arg, &cur))
+                            .await
+                            .unwrap_or_else(|_| Err("command crashed".into()));
+                        match r {
+                        Ok(Action::None) => window.close(),
+                        Ok(action) => show_finish(&window, &body, &mode, action),
                         Err(e) => {
                             b.set_sensitive(true);
                             error.set_label(e.trim());
                             error.set_visible(true);
+                        }
                         }
                     });
                 });
@@ -224,6 +288,14 @@ pub fn run() -> gtk::glib::ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hybrid_offered_from_nvidia_only() {
+        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert_eq!(offered_modes(&s(&["AsusMuxDgpu"]), "AsusMuxDgpu", true), s(&["Hybrid", "AsusMuxDgpu"]));
+        assert_eq!(offered_modes(&s(&["Integrated", "Hybrid", "AsusMuxDgpu"]), "Hybrid", true), s(&["Integrated", "Hybrid", "AsusMuxDgpu"]));
+        assert_eq!(offered_modes(&s(&["Integrated", "Hybrid"]), "Hybrid", false), s(&["Integrated", "Hybrid"]));
+    }
 
     #[test]
     fn actions_from_supergfxctl_output() {

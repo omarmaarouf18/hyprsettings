@@ -82,8 +82,8 @@ fn gather() -> State {
         s.profile = cmd::run_str("powerprofilesctl", &["get"]).map(|o| o.trim().to_string()).unwrap_or(active);
     }
     if let Ok(out) = cmd::run_str("supergfxctl", &["-s"]) {
-        s.gpu_modes = parse_gpu_modes(&out);
         s.gpu_mode = cmd::run_str("supergfxctl", &["-g"]).unwrap_or_default().trim().to_string();
+        s.gpu_modes = crate::gpu::offered_modes(&parse_gpu_modes(&out), &s.gpu_mode, crate::gpu::has_mux());
         s.gpu_pending = cmd::run_str("supergfxctl", &["-p"]).unwrap_or_default().trim().to_string();
     }
     s
@@ -230,15 +230,20 @@ fn build_groups(ctx: &Ctx, refresh: &Rc<dyn Fn()>, s: &State) -> Vec<adw::Prefer
             dialog.set_close_response("cancel");
             let (ctx, refresh) = (ctx.clone(), refresh.clone());
             let m2 = m.clone();
+            let current_c = current.clone();
             dialog.connect_response(None, move |_, resp| {
                 if resp != "ok" {
                     refresh();
                     return;
                 }
                 let (ctx, refresh) = (ctx.clone(), refresh.clone());
-                cmd::spawn("supergfxctl", &["-m", &m2], move |r| {
+                let (cur, m2) = (current_c.clone(), m2.clone());
+                gtk::glib::spawn_future_local(async move {
+                    let r = gtk::gio::spawn_blocking(move || crate::gpu::set_mode(&m2, &cur))
+                        .await
+                        .unwrap_or_else(|_| Err("command crashed".into()));
                     match r {
-                        Ok(out) => ctx.toast(match crate::gpu::parse_action(&out) {
+                        Ok(action) => ctx.toast(match action {
                             crate::gpu::Action::Reboot => "Restart to finish changing the GPU mode",
                             crate::gpu::Action::Logout => "Log out to finish changing the GPU mode",
                             crate::gpu::Action::None => "GPU mode changed",
