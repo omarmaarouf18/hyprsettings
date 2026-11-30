@@ -184,6 +184,34 @@ if lspci 2>/dev/null | grep -qi nvidia; then
   fi
   have supergfxctl && { active supergfxd && report ok devices "GPU switching" "$(supergfxctl -g 2>/dev/null)" \
     || report warn devices "GPU switching service off" "" "sudo systemctl enable --now supergfxd"; }
+  # Suspend: without this the screen comes back black or garbled after closing the lid.
+  if grep -q '^nvidia ' /proc/modules 2>/dev/null; then
+    preserve=$(awk -F': ' '/PreserveVideoMemoryAllocations/ {print $2}' /proc/driver/nvidia/params 2>/dev/null)
+    svc_off=""
+    for s in nvidia-suspend nvidia-resume nvidia-hibernate; do
+      systemctl is-enabled --quiet "$s" 2>/dev/null || svc_off="$svc_off $s"
+    done
+    if [ "$preserve" = 1 ] && [ -z "$svc_off" ]; then
+      report ok devices "NVIDIA wakes up cleanly after suspend"
+    else
+      report warn devices "NVIDIA may come back black after suspend" \
+        "video memory saved: ${preserve:-?}; services off:${svc_off:- none}" \
+        "echo 'options nvidia NVreg_PreserveVideoMemoryAllocations=1' | sudo tee /etc/modprobe.d/nvidia-suspend.conf && sudo systemctl enable nvidia-suspend nvidia-resume nvidia-hibernate && sudo dracut -f, then restart"
+    fi
+    # Battery: in Hybrid mode the NVIDIA card should sleep while nothing uses it.
+    mode=$(supergfxctl -g 2>/dev/null)
+    if [ "$mode" = Hybrid ]; then
+      dev=$(for d in /sys/bus/pci/devices/*; do [ "$(cat "$d/vendor" 2>/dev/null)" = 0x10de ] && [ "$(cat "$d/class" 2>/dev/null | cut -c1-4)" = 0x03 ] && echo "$d"; done | head -1)
+      st=$(cat "$dev/power/runtime_status" 2>/dev/null)
+      if [ "$st" = suspended ]; then
+        report ok devices "NVIDIA sleeps when idle (Hybrid)"
+      else
+        users=$(nvidia-smi --query-compute-apps=process_name --format=csv,noheader 2>/dev/null | head -3 | paste -sd, -)
+        report warn devices "NVIDIA awake in Hybrid mode (uses battery)" "status: ${st:-?}${users:+; used by $users}" \
+          "close apps using it; NVIDIA-only settings in hyprland.lua apply in Hybrid too (hd apply fixes that)"
+      fi
+    fi
+  fi
 fi
 have asusctl && { active asusd && report ok devices "ASUS controls (fans, battery limit)" \
   || report warn devices "asusd not running" "" "sudo systemctl enable --now asusd"; }
@@ -206,6 +234,23 @@ left=$(rpm -qa --qf '%{NAME}\n' 2>/dev/null | grep -E '^(gnome-shell|gnome-sessi
 [ -z "$left" ] && report ok system "GNOME fully removed" \
   || report warn system "GNOME leftovers" "$left" "sudo dnf remove $left"
 pkg snapd && report warn system "snapd installed" "installed by accident earlier" "sudo dnf remove snapd"
+# Screen sharing (Discord, Chrome, OBS) goes through the portal.
+if pgrep -x xdg-desktop-portal-hyprland >/dev/null 2>&1 || uactive xdg-desktop-portal-hyprland; then
+  report ok system "Screen sharing portal running"
+elif [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+  report warn system "Screen sharing portal not running" "xdg-desktop-portal-hyprland" "systemctl --user restart xdg-desktop-portal-hyprland xdg-desktop-portal"
+fi
+# Firmware (BIOS, SSD, dock): GNOME Software installs these; here fwupd does.
+if have fwupdmgr; then
+  fw=$(timeout 20 fwupdmgr get-updates --json 2>/dev/null | grep -c '"Version"' || true)
+  [ "${fw:-0}" -gt 0 ] && report warn system "Firmware updates available" "$fw" "fwupdmgr update" \
+    || report ok system "Firmware up to date"
+else
+  report warn system "Firmware updates not set up" "BIOS and device fixes from the vendor" "sudo dnf install fwupd"
+fi
+# What builds and recordings leave behind.
+big=$(du -sh "$HOME/Projects/noctalia/build-release" "$HOME/Projects/hyprsettings/target" "$HOME/.cache" 2>/dev/null | awk '{print $1}' | paste -sd+ -)
+[ -n "$big" ] && report ok system "Build and cache folders" "$big (hd clean frees them)"
 
 if [ $TSV = 0 ]; then
   printf '\n\e[1mSummary:\e[0m %d ok, \e[33m%d to improve\e[0m, \e[31m%d broken\e[0m\n' "$oks" "$warns" "$fails"
