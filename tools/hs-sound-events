@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""hs-sound-events: the sound behaviour GNOME has and a bare Hyprland session lacks.
+
+- Plug headphones into a combo jack and it asks what you plugged in: Headphones,
+  Headset (headphones with a microphone) or Microphone, and switches the input to match.
+- Connect a USB or Bluetooth headset and sound moves to it, with a notice saying so.
+
+Runs in the background (started with Hyprland). Needs pactl (pipewire-pulse) and notify-send.
+"""
+
+import json
+import shutil
+import subprocess
+import sys
+import threading
+import time
+
+
+def pactl_json(*args):
+    try:
+        out = subprocess.run(["pactl", "-f", "json", *args], capture_output=True, text=True, timeout=5).stdout
+        return json.loads(out or "[]")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return []
+
+
+def pactl(*args):
+    subprocess.run(["pactl", *args], capture_output=True, timeout=5)
+
+
+def ports_of(obj):
+    """Card ports come as a dict keyed by name, sink/source ports as a list."""
+    ports = obj.get("ports") or {}
+    if isinstance(ports, dict):
+        return [dict(v, name=k) for k, v in ports.items()]
+    return list(ports)
+
+
+def is_output(name):
+    n = name.lower()
+    return "output" in n or n.startswith("[out]")
+
+
+def is_input(name):
+    n = name.lower()
+    return "input" in n or n.startswith("[in]")
+
+
+def headphones_in(card):
+    return any(
+        is_output(p["name"]) and "headphone" in p["name"].lower() and p.get("availability") == "available"
+        for p in ports_of(card)
+    )
+
+
+def has_combo_jack(card):
+    return any(is_input(p["name"]) and "headset" in p["name"].lower() for p in ports_of(card))
+
+
+def card_label(card):
+    props = card.get("properties", {})
+    return props.get("device.description") or card.get("name", "Sound card")
+
+
+def choose_port(ports, choice):
+    names = [p["name"] for p in ports]
+    low = {n: n.lower() for n in names}
+    headset = [n for n in names if "headset" in low[n]]
+    headphone_mic = [n for n in names if "headphone" in low[n]]
+    internal = [n for n in names if "internal" in low[n]] or [n for n in names if n not in headset + headphone_mic]
+    if choice == "headset":
+        return (headset or [None])[0]
+    if choice == "microphone":
+        return (headphone_mic or headset or [None])[0]
+    return (internal or [None])[0]
+
+
+def apply_choice(choice):
+    for source in pactl_json("list", "sources"):
+        if source.get("monitor_of_sink") not in (None, "n/a") or ".monitor" in source.get("name", ""):
+            continue
+        ports = [p for p in ports_of(source) if is_input(p["name"]) or "mic" in p["name"].lower()]
+        if not any("headset" in p["name"].lower() for p in ports):
+            continue
+        port = choose_port(ports, choice)
+        if port:
+            pactl("set-source-port", source["name"], port)
+            pactl("set-default-source", source["name"])
+        return
+
+
+def notify(title, body, icon, actions=()):
+    if not shutil.which("notify-send"):
+        return None
+    cmd = ["notify-send", "-a", "Sound", "-i", icon, "-t", "20000"]
+    for key, label in actions:
+        cmd += ["-A", f"{key}={label}"]
+    cmd += [title, body]
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=30 if actions else 5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out or None
+
+
+def ask_what_was_plugged(card):
+    choice = notify(
+        "Headphones plugged in",
+        f"What did you plug into {card_label(card)}?",
+        "audio-headphones",
+        actions=(("headphones", "Headphones"), ("headset", "Headset"), ("microphone", "Microphone")),
+    )
+    if choice in ("headphones", "headset", "microphone"):
+        apply_choice(choice)
+
+
+def new_device_sink(index):
+    for sink in pactl_json("list", "sinks"):
+        if str(sink.get("index")) != str(index):
+            continue
+        props = sink.get("properties", {})
+        api = props.get("device.api", "")
+        bus = props.get("device.bus", "")
+        if api == "bluez5" or (api == "alsa" and bus == "usb"):
+            return sink
+    return None
+
+
+def main():
+    if not shutil.which("pactl"):
+        print("hs-sound-events: pactl is missing (install pipewire-pulseaudio)", file=sys.stderr)
+        return 1
+    while True:
+        plugged = {c.get("name"): headphones_in(c) for c in pactl_json("list", "cards")}
+        known_sinks = {str(s.get("index")) for s in pactl_json("list", "sinks")}
+        proc = subprocess.Popen(["pactl", "subscribe"], stdout=subprocess.PIPE, text=True)
+        for line in proc.stdout:
+            line = line.strip()
+            if "on card" in line:
+                for card in pactl_json("list", "cards"):
+                    name = card.get("name")
+                    now = headphones_in(card)
+                    if now and not plugged.get(name) and has_combo_jack(card):
+                        threading.Thread(target=ask_what_was_plugged, args=(card,), daemon=True).start()
+                    plugged[name] = now
+            elif line.startswith("Event 'new' on sink #"):
+                index = line.rsplit("#", 1)[-1]
+                if index in known_sinks:
+                    continue
+                known_sinks.add(index)
+                time.sleep(0.5)  # let the device finish setting up its profile
+                sink = new_device_sink(index)
+                if sink:
+                    pactl("set-default-sink", sink["name"])
+                    label = sink.get("description") or sink.get("properties", {}).get("device.description", "")
+                    icon = "audio-headset" if sink.get("properties", {}).get("device.api") == "bluez5" else "audio-card"
+                    notify("Sound output", label, icon)
+            elif line.startswith("Event 'remove' on sink #"):
+                known_sinks.discard(line.rsplit("#", 1)[-1])
+        proc.wait()
+        time.sleep(2)  # the sound server restarted: subscribe again
+
+
+if __name__ == "__main__":
+    sys.exit(main())
