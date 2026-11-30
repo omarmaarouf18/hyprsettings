@@ -9,9 +9,9 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     }
     let l = |key: &'static str| ["shell", "launcher", key];
 
-    let layout = group("App launcher", None);
+    let layout = group("App Launcher", None);
     layout.add(&shell_switch(ctx, "Grid View", "Off shows a list", &l("app_grid"), true));
-    layout.add(&shell_switch(ctx, "Category tabs", "", &l("categories"), false));
+    layout.add(&shell_switch(ctx, "Category Tabs", "", &l("categories"), false));
     layout.add(&shell_switch(ctx, "Hide Dock Apps", "", &l("hide_dock_pinned"), false));
     layout.add(&shell_switch(ctx, "Hide System Tools", "Settings tools and terminal programs stay searchable", &l("hide_system_tools"), true));
     layout.add(&shell_switch(ctx, "Custom Order", "Keep your own order instead of sorting", &l("arrange_freely"), false));
@@ -26,8 +26,8 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     order.add(&shell_switch(ctx, "App Actions", "", &l("show_app_actions"), true));
 
     let buttons = group("Buttons", None);
-    buttons.add(&shell_switch(ctx, "Power button", "", &l("show_session_button"), false));
-    buttons.add(&shell_switch(ctx, "Settings button", "", &l("show_settings_button"), false));
+    buttons.add(&shell_switch(ctx, "Power Button", "", &l("show_session_button"), false));
+    buttons.add(&shell_switch(ctx, "Settings Button", "", &l("show_settings_button"), false));
 
     page_with(&[&layout, &folders_group(ctx), &order, &buttons])
 }

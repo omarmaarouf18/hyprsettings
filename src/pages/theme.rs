@@ -61,7 +61,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
 
     // ── Glass ──
     let glass = group("Glass", None);
-    let panels = shell_combo(ctx, "Menus and panels", "Control center, launcher, calendar", &["shell", "panel", "transparency_mode"], PANELS, "solid");
+    let panels = shell_combo(ctx, "Menus & Panels", "Control center, launcher, calendar", &["shell", "panel", "transparency_mode"], PANELS, "solid");
     glass.add(&panels);
     let bar_name = ctx.shell.bar_name();
     let bar_op = super::shell_percent(ctx, "Bar", "", &["bar", bar_name.as_str(), "background_opacity"], 0.75);

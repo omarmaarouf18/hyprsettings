@@ -195,7 +195,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     search_group.add(&search);
     page.add(&search_group);
 
-    let custom = group("Added here", None);
+    let custom = group("Custom Shortcuts", None);
     let add = text_button("Add Shortcut…");
     custom.set_header_suffix(Some(&add));
     let mine = group("Shortcuts", None);

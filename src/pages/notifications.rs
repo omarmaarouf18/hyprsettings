@@ -66,7 +66,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
 
     let history = group("History", None);
     history.add(&shell_switch(ctx, "Keep History", "", &["notification", "keep_dismissed_in_history"], true));
-    history.add(&shell_int(ctx, "Keep for (hours)", "0 keeps them until you clear the list", &["notification", "history_retention_hours"], 0, 720, 12, 0));
+    history.add(&shell_int(ctx, "Retention (hours)", "0 keeps them until you clear the list", &["notification", "history_retention_hours"], 0, 720, 12, 0));
 
     let osd = group("On-Screen Display", None);
     osd.add(&shell_switch(ctx, "Show", "", &["osd", "enabled"], true));

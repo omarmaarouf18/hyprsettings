@@ -73,7 +73,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     }
     cleanup.add(&row);
 
-    let lock = group("Screen lock", None);
+    let lock = group("Screen Lock", None);
     let (row, open) = button_row("Screen Lock", "", "Open");
     open.set_action_name(Some("win.show-page"));
     open.set_action_target_value(Some(&"lock".to_variant()));

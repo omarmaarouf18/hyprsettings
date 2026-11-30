@@ -260,9 +260,9 @@ fn services_group(ctx: &Ctx) -> adw::PreferencesGroup {
         super::on_selected(&updates, move |i| shell.set(&["plugins", "auto_update"], ["all", "official", "none"][i]));
     }
     g.add(&updates);
-    g.add(&super::shell_switch(ctx, "Screen time tracking", "", &["shell", "screen_time_enabled"], false));
-    g.add(&super::shell_switch(ctx, "Desktop widgets", "", &["desktop_widgets", "enabled"], false));
-    g.add(&super::shell_switch(ctx, "Welcome wizard", "", &["shell", "setup_wizard_enabled"], true));
+    g.add(&super::shell_switch(ctx, "Screen Time", "", &["shell", "screen_time_enabled"], false));
+    g.add(&super::shell_switch(ctx, "Desktop Widgets", "", &["desktop_widgets", "enabled"], false));
+    g.add(&super::shell_switch(ctx, "Welcome Wizard", "", &["shell", "setup_wizard_enabled"], true));
     g
 }
 

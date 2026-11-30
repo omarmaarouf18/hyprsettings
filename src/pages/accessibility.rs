@@ -106,7 +106,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
     }
     seeing.add(&zoom);
 
-    let reader = group("Screen reader", Some("Super+Alt+S"));
+    let reader = group("Screen Reader", Some("Super+Alt+S"));
     if cmd::exists("orca") {
         let (row, toggle) = super::button_row("Orca", "", "Turn On / Off");
         toggle.connect_clicked(|_| {
@@ -117,7 +117,7 @@ pub fn build(ctx: &Ctx) -> adw::PreferencesPage {
         let (row, install) = super::button_row("Orca Not Installed", "", "Install");
         let ctx2 = ctx.clone();
         install.connect_clicked(move |_| {
-            if let Err(e) = cmd::run_in_terminal("Screen reader", "sudo dnf install -y orca") {
+            if let Err(e) = cmd::run_in_terminal("Screen Reader", "sudo dnf install -y orca") {
                 ctx2.toast(&format!("Could not open a terminal: {e}"));
             }
         });
